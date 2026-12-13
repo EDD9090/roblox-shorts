@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""Faceless Roblox Shorts generator.
+Usage: python3 make_short.py script.json out.mp4
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|generic", "badge": "FACT #1"}]}
+"""
+import json, math, random, subprocess, sys, os
+import numpy as np
+import cairocffi as cairo
+import soundfile as sf
+from collections import namedtuple
+Ext = namedtuple("Ext","x_bearing y_bearing width height x_advance y_advance")
+from kokoro_onnx import Kokoro
+
+W, H, FPS = 1080, 1920, 30
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT = "DejaVu Sans"
+VOICE = "am_adam"
+
+PALETTES = {
+    "hook": ((0.18, 0.05, 0.35), (0.02, 0.10, 0.30)),
+    "retro": ((0.30, 0.18, 0.08), (0.10, 0.05, 0.02)),
+    "build": ((0.20, 0.55, 0.95), (0.55, 0.85, 1.00)),
+    "currency": ((0.02, 0.30, 0.15), (0.00, 0.08, 0.05)),
+    "oof": ((0.55, 0.05, 0.10), (0.15, 0.00, 0.05)),
+    "hardhat": ((0.95, 0.60, 0.10), (0.45, 0.15, 0.05)),
+    "outro": ((0.10, 0.10, 0.25), (0.35, 0.05, 0.40)),
+    "generic": ((0.05, 0.20, 0.40), (0.02, 0.05, 0.15)),
+}
+
+# ---------------- audio ----------------
+def tts(scenes, cache=None):
+    if cache and os.path.exists(cache):
+        d = np.load(cache, allow_pickle=True); return list(d["clips"]), int(d["sr"])
+    k = Kokoro(os.path.join(HERE, "models/kokoro.onnx"), os.path.join(HERE, "models/voices.bin"))
+    clips = []
+    for sc in scenes:
+        s, sr = k.create(sc["text"], voice=VOICE, speed=1.12, lang="en-us")
+        clips.append(np.asarray(s, dtype=np.float32))
+    if cache: np.savez(cache, clips=np.array(clips, dtype=object), sr=sr)
+    return clips, sr
+
+def whoosh(sr, dur=0.35):
+    n = int(sr * dur)
+    noise = np.random.randn(n).astype(np.float32)
+    # simple low-pass via cumulative moving average, shaped envelope
+    k = 30
+    noise = np.convolve(noise, np.ones(k) / k, mode="same")
+    env = np.sin(np.linspace(0, math.pi, n)) ** 2
+    return noise * env * 0.35
+
+# ---------------- drawing helpers ----------------
+def TE(ctx, s):
+    return Ext(*ctx.text_extents(s))
+
+def rrect(ctx, x, y, w, h, r):
+    ctx.new_sub_path()
+    ctx.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    ctx.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    ctx.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    ctx.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    ctx.close_path()
+
+def fill_stroke(ctx, rgb, stroke=(0, 0, 0), lw=6, alpha=1.0):
+    ctx.set_source_rgba(*rgb, alpha)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(*stroke, alpha)
+    ctx.set_line_width(lw)
+    ctx.stroke()
+
+def text_outline(ctx, txt, x, y, size, rgb=(1, 1, 1), outline=10, align="center", alpha=1.0, bold=True):
+    ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(size)
+    ext = TE(ctx, txt)
+    if align == "center":
+        tx = x - ext.width / 2 - ext.x_bearing
+    else:
+        tx = x
+    ctx.move_to(tx, y)
+    ctx.text_path(txt)
+    ctx.set_source_rgba(0, 0, 0, alpha)
+    ctx.set_line_width(outline)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.stroke_preserve()
+    ctx.set_source_rgba(*rgb, alpha)
+    ctx.fill()
+    return ext.x_advance
+
+def ease_out(t):
+    t = max(0.0, min(1.0, t))
+    return 1 - (1 - t) ** 3
+
+def avatar(ctx, x, y, s, t, face="smile", shirt=(0.1, 0.55, 0.95), pants=(0.15, 0.2, 0.35),
+           skin=(1.0, 0.82, 0.15), arm_wave=0.0, hat=False, explode=0.0):
+    """Generic blocky avatar. (x, y) = center of torso; s = scale unit (head width)."""
+    bob = math.sin(t * 4) * s * 0.04
+    y += bob
+    e = explode
+    def part(dx, dy, ang=0.0):
+        return dx * e * s * 1.3, dy * e * s * 1.1 + (e ** 2) * s * 0.8, ang * e
+    # legs
+    for side, (ex, ey) in ((-1, (-0.5, 0.6)), (1, (0.5, 0.7))):
+        ox, oy, oa = part(ex, ey, side * 1.2)
+        ctx.save(); ctx.translate(x + side * s * 0.26 + ox, y + s * 0.55 + oy); ctx.rotate(oa)
+        rrect(ctx, -s * 0.24, 0, s * 0.48, s * 1.0, s * 0.06); fill_stroke(ctx, pants, lw=s * 0.04)
+        ctx.restore()
+    # torso
+    ox, oy, oa = part(0, 0.2, 0.4)
+    ctx.save(); ctx.translate(x + ox, y + oy); ctx.rotate(oa)
+    rrect(ctx, -s * 0.52, -s * 0.55, s * 1.04, s * 1.1, s * 0.08); fill_stroke(ctx, shirt, lw=s * 0.04)
+    ctx.restore()
+    # arms
+    for side in (-1, 1):
+        ang = side * 0.12
+        if side == 1:
+            ang += -arm_wave * (1.9 + 0.35 * math.sin(t * 10))
+        ox, oy, oa = part(side * 0.9, -0.2, side * 2.0)
+        ctx.save(); ctx.translate(x + side * s * 0.78 + ox, y - s * 0.5 + oy); ctx.rotate(ang + oa)
+        rrect(ctx, -s * 0.24, 0, s * 0.48, s * 1.05, s * 0.06); fill_stroke(ctx, skin, lw=s * 0.04)
+        ctx.restore()
+    # head
+    ox, oy, oa = part(0.2, -1.0, 1.5)
+    ctx.save(); ctx.translate(x + ox, y - s * 0.98 + oy); ctx.rotate(oa)
+    rrect(ctx, -s * 0.42, -s * 0.42, s * 0.84, s * 0.84, s * 0.18); fill_stroke(ctx, skin, lw=s * 0.04)
+    ctx.set_source_rgb(0, 0, 0)
+    if face == "shock":
+        for ex in (-0.16, 0.16):
+            ctx.arc(ex * s, -s * 0.08, s * 0.08, 0, 2 * math.pi); ctx.fill()
+        ctx.arc(0, s * 0.2, s * 0.1, 0, 2 * math.pi); ctx.fill()
+    else:
+        for ex in (-0.16, 0.16):
+            rrect(ctx, ex * s - s * 0.04, -s * 0.15, s * 0.08, s * 0.14, s * 0.03); ctx.fill()
+        ctx.set_line_width(s * 0.05); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.arc(0, s * 0.02, s * 0.2, 0.25 * math.pi, 0.75 * math.pi); ctx.stroke()
+    if hat:
+        ctx.save()
+        ctx.move_to(-s * 0.5, -s * 0.38)
+        ctx.curve_to(-s * 0.45, -s * 0.85, s * 0.45, -s * 0.85, s * 0.5, -s * 0.38)
+        ctx.close_path(); fill_stroke(ctx, (1.0, 0.8, 0.05), lw=s * 0.04)
+        rrect(ctx, -s * 0.6, -s * 0.44, s * 1.2, s * 0.12, s * 0.05); fill_stroke(ctx, (1.0, 0.75, 0.0), lw=s * 0.04)
+        ctx.restore()
+    ctx.restore()
+
+def brick(ctx, x, y, w, h, rgb, alpha=1.0):
+    rrect(ctx, x, y, w, h, 8); fill_stroke(ctx, rgb, lw=5, alpha=alpha)
+    # studs
+    n = max(1, int(w // 70))
+    for i in range(n):
+        cx = x + (i + 0.5) * w / n
+        rrect(ctx, cx - 18, y - 14, 36, 16, 5); fill_stroke(ctx, rgb, lw=4, alpha=alpha)
+
+def coin(ctx, x, y, r, rgb, label, alpha=1.0):
+    ctx.save(); ctx.translate(x, y)
+    ctx.new_path()
+    for i in range(6):
+        a = math.pi / 6 + i * math.pi / 3
+        ctx.line_to(r * math.cos(a), r * math.sin(a))
+    ctx.close_path(); fill_stroke(ctx, rgb, lw=6, alpha=alpha)
+    text_outline(ctx, label, 0, r * 0.3, r * 0.8, rgb=(1, 1, 1), outline=6, alpha=alpha)
+    ctx.restore()
+
+def ticket(ctx, x, y, w, h, alpha=1.0, rot=0.0):
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot)
+    rrect(ctx, -w / 2, -h / 2, w, h, 14); fill_stroke(ctx, (1.0, 0.78, 0.1), lw=6, alpha=alpha)
+    ctx.set_source_rgba(0.8, 0.5, 0.0, alpha)
+    ctx.arc(-w / 2, 0, h * 0.18, -math.pi / 2, math.pi / 2); ctx.fill()
+    ctx.arc(w / 2, 0, h * 0.18, math.pi / 2, 3 * math.pi / 2); ctx.fill()
+    text_outline(ctx, "TIX", 0, h * 0.18, h * 0.5, rgb=(1, 1, 1), outline=6, alpha=alpha)
+    ctx.restore()
+
+# ---------------- scenes ----------------
+FLOATERS = [(random.Random(i).random(), random.Random(i * 7 + 1).random(), random.Random(i * 13 + 2).uniform(40, 140)) for i in range(18)]
+
+def draw_bg(ctx, typ, t):
+    c1, c2 = PALETTES.get(typ, PALETTES["generic"])
+    g = cairo.LinearGradient(0, 0, 0, H)
+    g.add_color_stop_rgb(0, *c1); g.add_color_stop_rgb(1, *c2)
+    ctx.set_source(g); ctx.paint()
+    for fx, fy, sz in FLOATERS:
+        yy = (fy * H - t * 60 * (sz / 80)) % (H + 200) - 100
+        xx = fx * W + math.sin(t + fy * 10) * 30
+        ctx.save(); ctx.translate(xx, yy); ctx.rotate(t * 0.3 + fx * 6)
+        rrect(ctx, -sz / 2, -sz / 2, sz, sz, sz * 0.15)
+        ctx.set_source_rgba(1, 1, 1, 0.06); ctx.fill(); ctx.restore()
+
+def draw_scene(ctx, sc, t, dur):
+    typ = sc.get("type", "generic")
+    cx, cy = W / 2, 930
+    p = t / max(dur, 0.01)
+    if typ == "hook":
+        avatar(ctx, cx, cy + 120, 260, t, face="shock", shirt=(0.6, 0.2, 0.9))
+        for i in range(5):
+            a = t * 1.2 + i * 2 * math.pi / 5
+            r = 420 + 30 * math.sin(t * 3 + i)
+            sz = 130 + 20 * math.sin(t * 4 + i)
+            text_outline(ctx, "?", cx + r * math.cos(a), cy - 50 + r * 0.7 * math.sin(a), sz,
+                         rgb=(0.4, 0.9, 1.0), outline=12)
+    elif typ == "retro":
+        mx, my, mw, mh = cx - 380, 560, 760, 600
+        rrect(ctx, mx, my, mw, mh, 40); fill_stroke(ctx, (0.85, 0.82, 0.72), lw=10)
+        rrect(ctx, mx + 50, my + 50, mw - 100, mh - 150, 20); fill_stroke(ctx, (0.15, 0.25, 0.35), lw=8)
+        # old game world on screen
+        ctx.save(); rrect(ctx, mx + 50, my + 50, mw - 100, mh - 150, 20); ctx.clip()
+        ctx.set_source_rgb(0.55, 0.75, 0.95); ctx.paint()
+        ctx.set_source_rgb(0.5, 0.5, 0.5); ctx.rectangle(mx, my + 330, mw, 200); ctx.fill()
+        for i, col in enumerate([(0.9, 0.2, 0.2), (0.2, 0.6, 0.9), (0.95, 0.8, 0.1)]):
+            hgt = 60 + 50 * i + 20 * math.sin(t * 2 + i)
+            ctx.set_source_rgb(*col); ctx.rectangle(mx + 140 + i * 170, my + 330 - hgt, 110, hgt); ctx.fill()
+        ctx.restore()
+        rrect(ctx, cx - 120, my + mh, 240, 90, 10); fill_stroke(ctx, (0.75, 0.72, 0.62), lw=8)
+        reveal = ease_out((t - 0.8) / 0.5)
+        if reveal > 0:
+            ctx.save(); ctx.translate(cx, 1330); ctx.scale(0.6 + 0.4 * reveal, 0.6 + 0.4 * reveal)
+            text_outline(ctx, "DYNABLOCKS", 0, 0, 120, rgb=(1.0, 0.85, 0.2), outline=14, alpha=reveal)
+            text_outline(ctx, "2004", 0, 120, 80, rgb=(1, 1, 1), outline=10, alpha=reveal)
+            ctx.restore()
+    elif typ == "build":
+        cols = [(0.95, 0.25, 0.25), (0.2, 0.8, 0.3), (0.95, 0.8, 0.1), (0.25, 0.45, 0.95), (0.9, 0.5, 0.1)]
+        for i in range(8):
+            land = 0.25 * i
+            k = ease_out((t - land) / 0.4)
+            if k <= 0: continue
+            bx = 120 + (i % 4) * 220
+            by = 1380 - (i // 4) * 120
+            brick(ctx, bx, by - (1 - k) * 900, 200, 100, cols[i % 5])
+        txt = ["ROBOTS", "+", "BLOCKS", "=", "ROBLOX"]
+        for i, w in enumerate(txt):
+            a = ease_out((t - 0.3 - i * 0.35) / 0.3)
+            if a > 0:
+                text_outline(ctx, w, cx, 500 + i * 140, 120 if len(w) > 1 else 100,
+                             rgb=(1, 1, 1) if i < 4 else (1.0, 0.85, 0.1), outline=14, alpha=a)
+    elif typ == "currency":
+        coin(ctx, cx - 220, 900 + 20 * math.sin(t * 3), 170, (0.1, 0.7, 0.3), "R$")
+        fade = 1 - ease_out((t - dur * 0.55) / 0.8)
+        ticket(ctx, cx + 230, 900 + 20 * math.sin(t * 3 + 1), 320, 170, alpha=max(fade, 0), rot=0.15)
+        text_outline(ctx, "R$  +  TIX", cx, 620, 110, rgb=(1, 1, 1), outline=14)
+        if fade < 0.95:
+            text_outline(ctx, "TIX REMOVED: 2016", cx, 1250, 90, rgb=(1.0, 0.35, 0.3), outline=12, alpha=1 - fade)
+    elif typ == "oof":
+        ex = ease_out((t - dur * 0.35) / 0.6)
+        avatar(ctx, cx, cy + 150, 230, t, face="shock", explode=ex)
+        if ex > 0:
+            sc_ = 1 + 0.15 * math.sin(t * 12)
+            ctx.save(); ctx.translate(cx, 560); ctx.scale(sc_, sc_)
+            text_outline(ctx, "OOF!", 0, 0, 220, rgb=(1.0, 0.9, 0.2), outline=18, alpha=ex)
+            ctx.restore()
+            text_outline(ctx, "REPLACED IN 2022", cx, 1430, 80, rgb=(1, 1, 1), outline=10, alpha=ex)
+    elif typ == "hardhat":
+        avatar(ctx, cx, cy + 120, 270, t, face="smile", shirt=(0.85, 0.1, 0.1), hat=True)
+        for i in range(8):
+            a = i * math.pi / 4 + t
+            r = 470 + 25 * math.sin(t * 5 + i)
+            ctx.save(); ctx.translate(cx + r * math.cos(a), cy + r * math.sin(a)); ctx.rotate(t * 2)
+            ctx.set_source_rgba(1, 1, 0.6, 0.8)
+            for j in range(4):
+                ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
+            ctx.fill(); ctx.restore()
+        text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
+    elif typ == "outro":
+        avatar(ctx, cx, cy + 150, 250, t, face="smile", arm_wave=1.0, shirt=(0.2, 0.75, 0.4))
+        pulse = 1 + 0.06 * math.sin(t * 6)
+        ctx.save(); ctx.translate(cx, 560); ctx.scale(pulse, pulse)
+        rrect(ctx, -330, -90, 660, 160, 80); fill_stroke(ctx, (1.0, 0.1, 0.2), lw=10)
+        text_outline(ctx, "FOLLOW", 0, 35, 110, rgb=(1, 1, 1), outline=10)
+        ctx.restore()
+    else:
+        avatar(ctx, cx, cy + 120, 250, t, face="smile")
+        if sc.get("big"):
+            text_outline(ctx, sc["big"], cx, 560, 110, rgb=(1.0, 0.85, 0.2), outline=14)
+
+    badge = sc.get("badge")
+    if badge:
+        a = ease_out(t / 0.3)
+        ctx.save(); ctx.translate(cx, 300); ctx.scale(a, a)
+        ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(80)
+        w = TE(ctx, badge).width + 100
+        rrect(ctx, -w / 2, -75, w, 130, 30); fill_stroke(ctx, (0.1, 0.1, 0.1), stroke=(1, 1, 1), lw=6)
+        text_outline(ctx, badge, 0, 18, 80, rgb=(1, 1, 1), outline=4)
+        ctx.restore()
+
+def word_times(text, dur):
+    words = text.split()
+    weights = [len(w) + 2 for w in words]
+    tot = sum(weights); acc = 0; out = []
+    for w, wt in zip(words, weights):
+        out.append((w, acc / tot * dur, (acc + wt) / tot * dur)); acc += wt
+    return out
+
+def draw_captions(ctx, wt, t):
+    # find current word, show its chunk of 3 words
+    idx = 0
+    for i, (_, s, e) in enumerate(wt):
+        if t >= s: idx = i
+    start = (idx // 3) * 3
+    chunk = wt[start:start + 3]
+    size = 96
+    ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(size)
+    words = [w.upper() for w, _, _ in chunk]
+    space = TE(ctx, " ").x_advance
+    widths = [TE(ctx, w).x_advance for w in words]
+    total = sum(widths) + space * (len(words) - 1)
+    scale = min(1.0, (W - 80) / max(total, 1))
+    y = 1590
+    ctx.save(); ctx.translate(W / 2, y); ctx.scale(scale, scale)
+    x = -total / 2
+    for i, w in enumerate(words):
+        cur = (start + i) == idx
+        pop = 1.0
+        if cur:
+            pop = 1 + 0.12 * (1 - ease_out((t - wt[idx][1]) / 0.12))
+        ctx.save(); ctx.translate(x + widths[i] / 2, 0); ctx.scale(pop, pop)
+        text_outline(ctx, w, 0, 0, size, rgb=(1.0, 0.88, 0.1) if cur else (1, 1, 1), outline=16)
+        ctx.restore()
+        x += widths[i] + space
+    ctx.restore()
+
+# ---------------- main ----------------
+def main(script_path, out_path):
+    spec = json.load(open(script_path))
+    scenes = spec["scenes"]
+    clips, sr = tts(scenes, out_path + ".tts.npz")
+    stills = [float(x) for x in os.environ.get("STILLS", "").split(",") if x]
+    gap = 0.25
+    durs = [len(c) / sr + gap for c in clips]
+    total = sum(durs) + 0.4
+    audio = np.zeros(int(total * sr) + sr, dtype=np.float32)
+    starts = []; pos = 0.0
+    wh = whoosh(sr)
+    for c, d in zip(clips, durs):
+        starts.append(pos)
+        i = int(pos * sr)
+        audio[i:i + len(wh)] += wh
+        j = int((pos + 0.08) * sr)
+        audio[j:j + len(c)] += c
+        pos += d
+    audio = np.clip(audio / max(1e-6, np.abs(audio).max()) * 0.95, -1, 1)
+    wav = out_path + ".wav"; sf.write(wav, audio, sr)
+
+    nframes = int(total * FPS)
+    if stills:
+        frames = [int(x * FPS) for x in stills]
+    else:
+        frames = range(nframes)
+    ff = None if stills else subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra",
+                           "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav,
+                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                           "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out_path],
+                          stdin=subprocess.PIPE)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    ctx = cairo.Context(surf)
+    wts = [word_times(sc["text"], len(c) / sr) for sc, c in zip(scenes, clips)]
+    si = 0
+    for f in frames:
+        t = f / FPS
+        si = 0
+        while si + 1 < len(scenes) and t >= starts[si + 1]: si += 1
+        lt = t - starts[si]
+        ctx.save()
+        punch = 1 + 0.08 * (1 - ease_out(lt / 0.35))
+        ctx.translate(W / 2, H / 2); ctx.scale(punch, punch); ctx.translate(-W / 2, -H / 2)
+        draw_bg(ctx, scenes[si].get("type", "generic"), t)
+        draw_scene(ctx, scenes[si], lt, durs[si])
+        ctx.restore()
+        draw_captions(ctx, wts[si], max(0.0, lt - 0.08))
+        surf.flush()
+        if stills:
+            surf.write_to_png(f"still_{t:.1f}.png"); continue
+        ff.stdin.write(bytes(surf.get_data()))
+    if stills: return
+    ff.stdin.close(); ff.wait()
+    os.remove(wav)
+    print("done", out_path, round(total, 1), "s")
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])
