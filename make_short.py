@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|generic", "badge": "FACT #1"}]}
+record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -24,6 +25,7 @@ PALETTES = {
     "oof": ((0.55, 0.05, 0.10), (0.15, 0.00, 0.05)),
     "hardhat": ((0.95, 0.60, 0.10), (0.45, 0.15, 0.05)),
     "outro": ((0.10, 0.10, 0.25), (0.35, 0.05, 0.40)),
+    "record": ((0.10, 0.12, 0.45), (0.30, 0.05, 0.35)),
     "generic": ((0.05, 0.20, 0.40), (0.02, 0.05, 0.15)),
 }
 
@@ -114,7 +116,7 @@ def avatar(ctx, x, y, s, t, face="smile", shirt=(0.1, 0.55, 0.95), pants=(0.15, 
         if side == 1:
             ang += -arm_wave * (1.9 + 0.35 * math.sin(t * 10))
         ox, oy, oa = part(side * 0.9, -0.2, side * 2.0)
-        ctx.save(); ctx.translate(x + side * s * 0.78 + ox, y - s * 0.5 + oy); ctx.rotate(ang + oa)
+        ctx.save(); ctx.translate(x + side * s * 0.78 - (s * 0.3 * arm_wave if side == 1 else 0) + ox, y - s * (0.5 - (0.2 * arm_wave if side == 1 else 0)) + oy); ctx.rotate(ang + oa)
         rrect(ctx, -s * 0.24, 0, s * 0.48, s * 1.05, s * 0.06); fill_stroke(ctx, skin, lw=s * 0.04)
         ctx.restore()
     # head
@@ -166,6 +168,68 @@ def ticket(ctx, x, y, w, h, alpha=1.0, rot=0.0):
     ctx.arc(w / 2, 0, h * 0.18, math.pi / 2, 3 * math.pi / 2); ctx.fill()
     text_outline(ctx, "TIX", 0, h * 0.18, h * 0.5, rgb=(1, 1, 1), outline=6, alpha=alpha)
     ctx.restore()
+
+def fit_text(ctx, txt, x, y, size, max_w=940, **kw):
+    ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(size)
+    text_outline(ctx, txt, x, y, size * min(1.0, max_w / max(TE(ctx, txt).width, 1)), **kw)
+
+def record_icon(ctx, name, t):
+    """Original icons drawn around (0, 0), roughly 600x600."""
+    if name == "pizza":
+        ctx.rotate(0.12 * math.sin(t * 2))
+        ctx.new_path(); ctx.arc(0, 0, 290, 0, 2 * math.pi); fill_stroke(ctx, (0.80, 0.50, 0.20), lw=10)
+        ctx.new_path(); ctx.arc(0, 0, 245, 0, 2 * math.pi); fill_stroke(ctx, (1.0, 0.80, 0.25), lw=6)
+        for i in range(8):
+            a = (i + 0.5) * math.pi / 4; r = 165 if i % 2 else 120
+            ctx.new_path(); ctx.arc(r * math.cos(a), r * math.sin(a), 36, 0, 2 * math.pi)
+            fill_stroke(ctx, (0.85, 0.20, 0.15), lw=6)
+        ctx.set_source_rgb(0.55, 0.30, 0.10); ctx.set_line_width(7)
+        for i in range(4):
+            a = i * math.pi / 4
+            ctx.move_to(-245 * math.cos(a), -245 * math.sin(a)); ctx.line_to(245 * math.cos(a), 245 * math.sin(a)); ctx.stroke()
+    elif name == "city":
+        cols = [(0.95, 0.35, 0.35), (0.25, 0.75, 0.95), (1.0, 0.8, 0.2), (0.4, 0.85, 0.45)]
+        for i, (hh, col) in enumerate(zip((300, 460, 380, 250), cols)):
+            hh *= ease_out((t - 0.12 * i) / 0.5)
+            x = -350 + i * 178
+            rrect(ctx, x, 290 - hh, 166, max(hh, 20), 8); fill_stroke(ctx, col, lw=8)
+            for r in range(int((hh - 40) // 85)):
+                for c in range(2):
+                    on = (math.sin(t * 2 + r * 3 + c * 5 + i) > -0.4)
+                    ctx.set_source_rgb(*((1, 1, 0.75) if on else (0.2, 0.25, 0.4)))
+                    rrect(ctx, x + 28 + c * 66, 320 - hh + r * 85, 44, 52, 6); ctx.fill()
+    elif name == "plant":
+        g = ease_out(t / 1.6); top = 150 - 330 * g; sway = 14 * math.sin(t * 2.5)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for lw, col in ((44, (0, 0, 0)), (30, (0.2, 0.7, 0.25))):
+            ctx.set_source_rgb(*col); ctx.set_line_width(lw)
+            ctx.move_to(0, 150); ctx.curve_to(0, 60, sway, top + 90, sway, top); ctx.stroke()
+        for side in (-1, 1):
+            ctx.save(); ctx.translate(sway * 0.4, 150 - 150 * g); ctx.scale(side * g, g)
+            ctx.new_path(); ctx.move_to(0, 0); ctx.curve_to(60, -120, 190, -110, 230, -60)
+            ctx.curve_to(170, 20, 70, 30, 0, 0); ctx.close_path(); fill_stroke(ctx, (0.3, 0.85, 0.35), lw=8)
+            ctx.restore()
+        ctx.save(); ctx.translate(sway, top); ctx.scale(g, g)
+        for i in range(6):
+            a = i * math.pi / 3 + t * 0.4
+            ctx.new_path(); ctx.arc(75 * math.cos(a), 75 * math.sin(a), 50, 0, 2 * math.pi); fill_stroke(ctx, (1.0, 0.45, 0.7), lw=7)
+        ctx.new_path(); ctx.arc(0, 0, 55, 0, 2 * math.pi); fill_stroke(ctx, (1.0, 0.85, 0.2), lw=7)
+        ctx.restore()
+        ctx.new_path(); ctx.move_to(-150, 130); ctx.line_to(150, 130); ctx.line_to(110, 300); ctx.line_to(-110, 300)
+        ctx.close_path(); fill_stroke(ctx, (0.80, 0.42, 0.22), lw=10)
+        rrect(ctx, -175, 95, 350, 60, 12); fill_stroke(ctx, (0.88, 0.50, 0.28), lw=10)
+    else:
+        gold = (1.0, 0.8, 0.15)
+        for side in (-1, 1):
+            for lw, col in ((58, (0, 0, 0)), (38, gold)):
+                ctx.new_path(); ctx.arc(side * 175, -130, 85, 0, 2 * math.pi)
+                ctx.set_source_rgb(*col); ctx.set_line_width(lw); ctx.stroke()
+        rrect(ctx, -35, 60, 70, 150, 8); fill_stroke(ctx, (0.9, 0.65, 0.1), lw=8)
+        ctx.new_path(); ctx.move_to(-190, -270); ctx.line_to(190, -270)
+        ctx.curve_to(190, -20, 110, 100, 0, 100); ctx.curve_to(-110, 100, -190, -20, -190, -270)
+        ctx.close_path(); fill_stroke(ctx, gold, lw=10)
+        rrect(ctx, -150, 200, 300, 90, 14); fill_stroke(ctx, (0.35, 0.2, 0.1), lw=10)
+        text_outline(ctx, "#1", 0, -60, 130, rgb=(1, 1, 1), outline=12)
 
 # ---------------- scenes ----------------
 FLOATERS = [(random.Random(i).random(), random.Random(i * 7 + 1).random(), random.Random(i * 13 + 2).uniform(40, 140)) for i in range(18)]
@@ -255,6 +319,15 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
+    elif typ == "record":
+        k = ease_out(t / 0.4)
+        ctx.save(); ctx.translate(cx, 890); ctx.scale(k, k); record_icon(ctx, sc.get("icon"), t); ctx.restore()
+        a = ease_out((t - 0.5) / 0.4)
+        if a > 0:
+            fit_text(ctx, sc.get("big", ""), cx, 510 - 30 * (1 - a), 120, rgb=(1.0, 0.85, 0.2), outline=14, alpha=a)
+        a = ease_out((t - 1.0) / 0.4)
+        if a > 0:
+            fit_text(ctx, sc.get("sub", ""), cx, 1340, 76, rgb=(1, 1, 1), outline=12, alpha=a)
     elif typ == "outro":
         avatar(ctx, cx, cy + 150, 250, t, face="smile", arm_wave=1.0, shirt=(0.2, 0.75, 0.4))
         pulse = 1 + 0.06 * math.sin(t * 6)
