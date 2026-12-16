@@ -1,0 +1,11 @@
+{
+  "title": "4 HIDDEN Rules Roblox Runs On 🤫 #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "Roblox has four hidden rules running in your games, unless the developer changes them."},
+    {"type": "rule", "icon": "speed", "badge": "RULE #1", "big": "SPEED = 16", "sub": "STUDS PER SECOND", "text": "Your default walking speed is exactly sixteen studs per second."},
+    {"type": "rule", "icon": "heal", "badge": "RULE #2", "big": "+1% HEALTH", "sub": "EVERY SINGLE SECOND", "text": "Lost some health? You heal one percent every second. So going from almost zero to full takes about a hundred seconds."},
+    {"type": "rule", "icon": "gravity", "badge": "RULE #3", "big": "GRAVITY = 196.2", "sub": "9.81 × 20", "text": "Default gravity is one hundred ninety six point two. That's the number for Earth's gravity, times twenty."},
+    {"type": "rule", "icon": "void", "badge": "RULE #4", "big": "THE VOID", "sub": "FALL PAST IT = DELETED", "text": "And the void? It's just an invisible height limit. Parts that fall below it get deleted by the game engine."},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}

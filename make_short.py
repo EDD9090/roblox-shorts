@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
+rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -26,6 +27,7 @@ PALETTES = {
     "hardhat": ((0.95, 0.60, 0.10), (0.45, 0.15, 0.05)),
     "outro": ((0.10, 0.10, 0.25), (0.35, 0.05, 0.40)),
     "record": ((0.10, 0.12, 0.45), (0.30, 0.05, 0.35)),
+    "rule": ((0.04, 0.32, 0.42), (0.10, 0.04, 0.30)),
     "generic": ((0.05, 0.20, 0.40), (0.02, 0.05, 0.15)),
 }
 
@@ -231,6 +233,49 @@ def record_icon(ctx, name, t):
         rrect(ctx, -150, 200, 300, 90, 14); fill_stroke(ctx, (0.35, 0.2, 0.1), lw=10)
         text_outline(ctx, "#1", 0, -60, 130, rgb=(1, 1, 1), outline=12)
 
+def rule_art(ctx, name, t, dur):
+    """Animated demos of engine rules, drawn between y=560 and y=1240."""
+    cx = W / 2
+    if name == "speed":
+        rrect(ctx, -60, 1130, W + 120, 90, 10); fill_stroke(ctx, (0.25, 0.75, 0.35), lw=8)
+        ctx.set_source_rgb(0.12, 0.45, 0.2)
+        for i in range(9):
+            ctx.rectangle((i * 160 - t * 420) % (W + 320) - 160, 1160, 80, 24); ctx.fill()
+        ctx.set_source_rgba(1, 1, 1, 0.6)
+        for i in range(6):
+            x = W - (t * 1100 + i * 310) % (W + 400)
+            rrect(ctx, x, 640 + i * 75, 190, 12, 6); ctx.fill()
+        ctx.save(); ctx.translate(cx, 845 - abs(math.sin(t * 9)) * 26); ctx.rotate(0.10 + 0.04 * math.sin(t * 9))
+        avatar(ctx, 0, 0, 180, 0, shirt=(0.95, 0.35, 0.2)); ctx.restore()
+    elif name == "heal":
+        avatar(ctx, cx, 880, 165, t, shirt=(0.2, 0.6, 0.95))
+        k = min(1.0, 0.05 + 0.95 * t / max(dur * 0.85, 0.1))
+        rrect(ctx, 150, 1155, 780, 80, 24); fill_stroke(ctx, (0.15, 0.15, 0.2), stroke=(1, 1, 1), lw=8)
+        rrect(ctx, 162, 1167, max(756 * k, 40), 56, 18)
+        ctx.set_source_rgb(1 - 0.8 * k, 0.25 + 0.6 * k, 0.25); ctx.fill()
+        for i in range(6):
+            q = (t * 0.6 + i / 6) % 1
+            text_outline(ctx, "+1", 190 + (i % 2) * 700 + 35 * math.sin(i * 2), 1100 - 480 * q, 80,
+                         rgb=(0.4, 1.0, 0.5), outline=10, alpha=math.sin(q * math.pi))
+    elif name == "gravity":
+        rrect(ctx, 90, 1180, 900, 60, 10); fill_stroke(ctx, (0.45, 0.45, 0.55), lw=8)
+        cols = [(0.95, 0.25, 0.25), (0.95, 0.8, 0.1), (0.25, 0.55, 0.95), (0.3, 0.8, 0.4)]
+        for i, col in enumerate(cols):
+            q = (t / 1.5 + i * 0.25) % 1
+            fall = min(1.0, (q / 0.55) ** 2)
+            brick(ctx, 120 + i * 220, 590 + 486 * fall, 180, 100, col, alpha=min(1.0, (1 - q) / 0.15, q / 0.05 + 0.01))
+    else:
+        rrect(ctx, 90, 640, 430, 70, 10); fill_stroke(ctx, (0.3, 0.8, 0.4), lw=8)
+        g = cairo.LinearGradient(0, 1090, 0, 1240)
+        g.add_color_stop_rgba(0, 0, 0, 0, 0.9); g.add_color_stop_rgba(1, 0, 0, 0, 0)
+        ctx.set_source(g); ctx.rectangle(-60, 1090, W + 120, 150); ctx.fill()
+        q = (t / 2.4) % 1; y = 765 + 510 * (q / 0.7) ** 2
+        ctx.save(); ctx.rectangle(-60, 0, W + 120, 1090); ctx.clip()
+        ctx.translate(770, y); ctx.rotate(0.5 * math.sin(q * 5))
+        avatar(ctx, 0, 0, 120, 0, face="shock", shirt=(0.6, 0.2, 0.9)); ctx.restore()
+        ctx.set_source_rgb(1.0, 0.25, 0.3); ctx.set_line_width(14)
+        ctx.set_dash([50, 30], -t * 90); ctx.move_to(-60, 1090); ctx.line_to(W + 60, 1090); ctx.stroke(); ctx.set_dash([])
+
 # ---------------- scenes ----------------
 FLOATERS = [(random.Random(i).random(), random.Random(i * 7 + 1).random(), random.Random(i * 13 + 2).uniform(40, 140)) for i in range(18)]
 
@@ -319,9 +364,12 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ == "record":
-        k = ease_out(t / 0.4)
-        ctx.save(); ctx.translate(cx, 890); ctx.scale(k, k); record_icon(ctx, sc.get("icon"), t); ctx.restore()
+    elif typ in ("record", "rule"):
+        if typ == "rule":
+            rule_art(ctx, sc.get("icon"), t, dur)
+        else:
+            k = ease_out(t / 0.4)
+            ctx.save(); ctx.translate(cx, 890); ctx.scale(k, k); record_icon(ctx, sc.get("icon"), t); ctx.restore()
         a = ease_out((t - 0.5) / 0.4)
         if a > 0:
             fit_text(ctx, sc.get("big", ""), cx, 510 - 30 * (1 - a), 120, rgb=(1.0, 0.85, 0.2), outline=14, alpha=a)
