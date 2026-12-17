@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
+removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -28,6 +29,7 @@ PALETTES = {
     "outro": ((0.10, 0.10, 0.25), (0.35, 0.05, 0.40)),
     "record": ((0.10, 0.12, 0.45), (0.30, 0.05, 0.35)),
     "rule": ((0.04, 0.32, 0.42), (0.10, 0.04, 0.30)),
+    "removed": ((0.42, 0.10, 0.22), (0.10, 0.04, 0.20)),
     "generic": ((0.05, 0.20, 0.40), (0.02, 0.05, 0.15)),
 }
 
@@ -276,6 +278,48 @@ def rule_art(ctx, name, t, dur):
         ctx.set_source_rgb(1.0, 0.25, 0.3); ctx.set_line_width(14)
         ctx.set_dash([50, 30], -t * 90); ctx.move_to(-60, 1090); ctx.line_to(W + 60, 1090); ctx.stroke(); ctx.set_dash([])
 
+def removed_art(ctx, name, t):
+    """Discontinued-feature illustrations, drawn between y=560 and y=1250."""
+    cx = W / 2
+    if name == "guest":
+        avatar(ctx, cx, 900, 175, t, shirt=(0.55, 0.55, 0.6), pants=(0.3, 0.3, 0.35), skin=(0.82, 0.82, 0.84))
+        for i in range(4):
+            text_outline(ctx, "?", (170, 910, 220, 860)[i], (740, 790, 1060, 1090)[i] + 18 * math.sin(t * 3 + i), 130,
+                         rgb=(0.7, 0.85, 1.0), outline=12)
+    elif name == "forum":
+        cols = [(0.25, 0.65, 0.95), (0.4, 0.8, 0.45), (0.95, 0.65, 0.2)]
+        for i, col in enumerate(cols):
+            k = ease_out((t - 0.3 * i) / 0.35)
+            if k <= 0: continue
+            x = 130 + (i % 2) * 110; y = 590 + i * 215
+            ctx.save(); ctx.translate(x + 355, y + 85); ctx.scale(k, k); ctx.translate(-355, -85)
+            rrect(ctx, 0, 0, 710, 170, 26); fill_stroke(ctx, (0.95, 0.95, 0.98), lw=8)
+            rrect(ctx, 28, 30, 110, 110, 20); fill_stroke(ctx, col, lw=6)
+            ctx.set_source_rgb(0.25, 0.28, 0.38); rrect(ctx, 170, 42, 300 + 70 * (i % 2), 28, 14); ctx.fill()
+            ctx.set_source_rgb(0.65, 0.68, 0.76); rrect(ctx, 170, 98, 480 - 60 * i, 24, 12); ctx.fill()
+            ctx.restore()
+    elif name == "club":
+        for i, col in enumerate([(1.0, 0.8, 0.05), (0.95, 0.35, 0.2), (0.3, 0.3, 0.38)]):
+            k = ease_out((t - 0.25 * i) / 0.35)
+            if k <= 0: continue
+            ctx.save(); ctx.translate((240, 540, 840)[i], 850 - 50 * (i == 1) + 12 * math.sin(t * 3 + i)); ctx.scale(k, k)
+            ctx.new_path(); ctx.move_to(-115, 0); ctx.curve_to(-105, -165, 105, -165, 115, 0)
+            ctx.close_path(); fill_stroke(ctx, col, lw=8)
+            rrect(ctx, -22, -135, 44, 135, 14); fill_stroke(ctx, col, lw=6)
+            rrect(ctx, -145, -8, 290, 40, 16); fill_stroke(ctx, col, lw=8)
+            ctx.restore()
+        for i in range(5):
+            coin(ctx, 220 + i * 160, 1110 + 14 * math.sin(t * 4 + i), 64, (0.1, 0.7, 0.3), "R$")
+    else:
+        rrect(ctx, 110, 1180, 860, 60, 10); fill_stroke(ctx, (0.35, 0.75, 0.4), lw=8)
+        cols = [(0.95, 0.25, 0.25), (0.95, 0.8, 0.1), (0.25, 0.55, 0.95)]
+        for i in range(9):
+            k = ease_out((t - 0.2 * i) / 0.3)
+            if k > 0:
+                brick(ctx, 345 + (i % 3) * 132, 1080 - (i // 3) * 98 - (1 - k) * 400, 126, 92, cols[(i + i // 3) % 3], alpha=k)
+        avatar(ctx, 220, 1015, 105, t, shirt=(0.2, 0.6, 0.95), arm_wave=1.0)
+        avatar(ctx, 860, 1015, 105, t + 1, shirt=(0.6, 0.2, 0.9))
+
 # ---------------- scenes ----------------
 FLOATERS = [(random.Random(i).random(), random.Random(i * 7 + 1).random(), random.Random(i * 13 + 2).uniform(40, 140)) for i in range(18)]
 
@@ -364,8 +408,16 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule"):
-        if typ == "rule":
+    elif typ in ("record", "rule", "removed"):
+        if typ == "removed":
+            removed_art(ctx, sc.get("icon"), t)
+            k = ease_out((t - dur * 0.55) / 0.25)
+            if k > 0:
+                ctx.save(); ctx.translate(cx, 900); ctx.rotate(-0.16); ctx.scale(1.8 - 0.8 * k, 1.8 - 0.8 * k)
+                rrect(ctx, -390, -100, 780, 200, 24); fill_stroke(ctx, (0.85, 0.08, 0.12), stroke=(1, 1, 1), lw=12, alpha=k)
+                fit_text(ctx, sc.get("stamp", "REMOVED"), 0, 45, 125, max_w=700, rgb=(1, 1, 1), outline=8, alpha=k)
+                ctx.restore()
+        elif typ == "rule":
             rule_art(ctx, sc.get("icon"), t, dur)
         else:
             k = ease_out(t / 0.4)
