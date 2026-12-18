@@ -1,0 +1,11 @@
+{
+  "title": "2 Roblox Myths You Still Believe ❌ BUSTED #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "Two Roblox myths that tons of players still believe. Let's bust them."},
+    {"type": "myth", "icon": "calendar", "badge": "MYTH #1", "big": "MARCH 18", "sub": "JOHN DOE HACKS ROBLOX?", "stamp": "FAKE", "text": "Myth one. On March eighteenth, John Doe and Jane Doe will hack Roblox."},
+    {"type": "truth", "icon": "testacc", "badge": "THE TRUTH", "big": "TEST ACCOUNTS", "sub": "MADE BY ROBLOX IN 2005", "text": "Busted. They were test accounts Roblox made in two thousand five. The hack rumor started in twenty seventeen, and it never happened."},
+    {"type": "myth", "icon": "generator", "badge": "MYTH #2", "big": "FREE ROBUX", "sub": "ROBUX GENERATOR SITES", "stamp": "SCAM", "text": "Myth two. A free Robux generator can fill up your account."},
+    {"type": "truth", "icon": "shield", "badge": "THE TRUTH", "big": "NO SUCH THING", "sub": "THEY WANT YOUR PASSWORD", "text": "Busted. Roblox says there's no such thing as a Robux generator. Those offers are scams, built to steal your password."},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}

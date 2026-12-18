@@ -5,6 +5,7 @@ script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|bui
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
+myth/truth scenes take "icon" (calendar|testacc|generator|shield), "big" and "sub" headlines, and optional "stamp".
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -31,6 +32,8 @@ PALETTES = {
     "rule": ((0.04, 0.32, 0.42), (0.10, 0.04, 0.30)),
     "removed": ((0.42, 0.10, 0.22), (0.10, 0.04, 0.20)),
     "generic": ((0.05, 0.20, 0.40), (0.02, 0.05, 0.15)),
+    "myth": ((0.45, 0.06, 0.08), (0.12, 0.02, 0.10)),
+    "truth": ((0.05, 0.38, 0.25), (0.02, 0.10, 0.20)),
 }
 
 # ---------------- audio ----------------
@@ -320,6 +323,62 @@ def removed_art(ctx, name, t):
         avatar(ctx, 220, 1015, 105, t, shirt=(0.2, 0.6, 0.95), arm_wave=1.0)
         avatar(ctx, 860, 1015, 105, t + 1, shirt=(0.6, 0.2, 0.9))
 
+def myth_art(ctx, name, t):
+    """Myth/truth illustrations, drawn between y=580 and y=1250."""
+    cx = W / 2
+    if name == "calendar":
+        k = ease_out(t / 0.4)
+        ctx.save(); ctx.translate(cx, 900); ctx.scale(k, k); ctx.rotate(0.05 * math.sin(t * 2))
+        rrect(ctx, -260, -260, 520, 520, 40); fill_stroke(ctx, (0.97, 0.97, 0.97), lw=10)
+        ctx.save(); rrect(ctx, -260, -260, 520, 520, 40); ctx.clip()
+        ctx.rectangle(-260, -260, 520, 150); ctx.set_source_rgb(0.9, 0.15, 0.2); ctx.fill(); ctx.restore()
+        rrect(ctx, -260, -260, 520, 520, 40); ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(10); ctx.stroke()
+        for sx in (-150, 150):
+            rrect(ctx, sx - 18, -300, 36, 90, 14); fill_stroke(ctx, (0.6, 0.6, 0.65), lw=6)
+        text_outline(ctx, "MARCH", 0, -150, 80, rgb=(1, 1, 1), outline=8)
+        text_outline(ctx, "18", 0, 150, 260, rgb=(0.15, 0.15, 0.2), outline=2)
+        ctx.restore()
+        for i in range(3):
+            q = (t * 0.7 + i / 3) % 1
+            text_outline(ctx, "!", (180, 900, 160)[i], 1150 - 420 * q, 140, rgb=(1.0, 0.3, 0.3), outline=12,
+                         alpha=math.sin(q * math.pi))
+    elif name == "testacc":
+        for i, (col, lab) in enumerate((((0.2, 0.6, 0.95), "ID #2"), ((0.95, 0.4, 0.7), "ID #3"))):
+            k = ease_out((t - 0.25 * i) / 0.4)
+            if k <= 0: continue
+            x = 300 + 480 * i
+            ctx.save(); ctx.translate(x, 0); ctx.scale(k, 1); ctx.translate(-x, 0)
+            avatar(ctx, x, 900, 140, t + i, shirt=col)
+            rrect(ctx, x - 140, 1150, 280, 90, 20); fill_stroke(ctx, (0.12, 0.12, 0.18), stroke=(1, 1, 1), lw=6)
+            text_outline(ctx, lab, x, 1215, 62, rgb=(1, 1, 1), outline=6)
+            ctx.restore()
+    elif name == "generator":
+        rrect(ctx, cx - 250, 700, 500, 430, 30); fill_stroke(ctx, (0.55, 0.58, 0.65), lw=10)
+        rrect(ctx, cx - 190, 750, 380, 170, 18); fill_stroke(ctx, (0.1, 0.15, 0.2), lw=8)
+        text_outline(ctx, "FREE R$", cx, 860, 80, rgb=(0.3, 1.0, 0.45), outline=6,
+                     alpha=0.6 + 0.4 * (math.sin(t * 8) > 0))
+        rrect(ctx, cx - 120, 1000, 240, 80, 40); fill_stroke(ctx, (0.95, 0.2, 0.2), lw=8)
+        text_outline(ctx, "GO", cx, 1060, 60, rgb=(1, 1, 1), outline=6)
+        for i in range(5):
+            q = (t * 0.8 + i / 5) % 1
+            a = i * 1.3
+            coin(ctx, cx + math.cos(a) * (280 + 120 * q), 760 - 180 * q + math.sin(a) * 60, 55, (0.1, 0.7, 0.3), "R$",
+                 alpha=math.sin(q * math.pi))
+    else:  # shield / padlock
+        k = ease_out(t / 0.4)
+        ctx.save(); ctx.translate(cx, 900); ctx.scale(k, k)
+        ctx.new_path(); ctx.move_to(0, -300); ctx.curve_to(150, -230, 230, -240, 270, -250)
+        ctx.curve_to(270, 60, 160, 230, 0, 310); ctx.curve_to(-160, 230, -270, 60, -270, -250)
+        ctx.curve_to(-230, -240, -150, -230, 0, -300); ctx.close_path(); fill_stroke(ctx, (0.2, 0.55, 0.95), lw=12)
+        ctx.new_path(); ctx.arc(0, -40, 85, math.pi, 2 * math.pi)
+        ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(54); ctx.stroke()
+        ctx.new_path(); ctx.arc(0, -40, 85, math.pi, 2 * math.pi)
+        ctx.set_source_rgb(0.85, 0.85, 0.9); ctx.set_line_width(34); ctx.stroke()
+        rrect(ctx, -130, -40, 260, 200, 24); fill_stroke(ctx, (1.0, 0.8, 0.15), lw=10)
+        ctx.new_path(); ctx.arc(0, 40, 26, 0, 2 * math.pi); ctx.set_source_rgb(0.2, 0.15, 0.05); ctx.fill()
+        ctx.rectangle(-10, 40, 20, 70); ctx.fill()
+        ctx.restore()
+
 # ---------------- scenes ----------------
 FLOATERS = [(random.Random(i).random(), random.Random(i * 7 + 1).random(), random.Random(i * 13 + 2).uniform(40, 140)) for i in range(18)]
 
@@ -408,8 +467,16 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed"):
-        if typ == "removed":
+    elif typ in ("record", "rule", "removed", "myth", "truth"):
+        if typ in ("myth", "truth"):
+            myth_art(ctx, sc.get("icon"), t)
+            k = ease_out((t - dur * 0.6) / 0.25) if sc.get("stamp") else 0
+            if k > 0:
+                ctx.save(); ctx.translate(cx, 900); ctx.rotate(-0.16); ctx.scale(1.8 - 0.8 * k, 1.8 - 0.8 * k)
+                rrect(ctx, -330, -100, 660, 200, 24); fill_stroke(ctx, (0.85, 0.08, 0.12), stroke=(1, 1, 1), lw=12, alpha=k)
+                fit_text(ctx, sc["stamp"], 0, 45, 125, max_w=580, rgb=(1, 1, 1), outline=8, alpha=k)
+                ctx.restore()
+        elif typ == "removed":
             removed_art(ctx, sc.get("icon"), t)
             k = ease_out((t - dur * 0.55) / 0.25)
             if k > 0:
