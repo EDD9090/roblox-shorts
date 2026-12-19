@@ -1,0 +1,12 @@
+{
+  "title": "Roblox Took 17 YEARS to Reach PlayStation 🎮 #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "Roblox didn't start on your phone or your console. Here's the order it showed up on every device."},
+    {"type": "platform", "icon": "monitor", "badge": "STOP #1", "big": "2006", "sub": "COMPUTERS FIRST", "text": "It all started on computers. Roblox fully launched in two thousand six."},
+    {"type": "platform", "icon": "tablet", "badge": "STOP #2", "big": "2012", "sub": "IPHONE & IPAD", "text": "Six years later, in December twenty twelve, it finally came to iPhone and iPad."},
+    {"type": "platform", "icon": "phone", "badge": "STOP #3", "big": "2014", "sub": "ANDROID", "text": "Android players had to wait until July twenty fourteen."},
+    {"type": "platform", "icon": "console", "badge": "STOP #4", "big": "2016", "sub": "XBOX ONE", "text": "Xbox One got it in January twenty sixteen. Its very first console."},
+    {"type": "platform", "icon": "gamepad", "badge": "STOP #5", "big": "2023", "sub": "PLAYSTATION", "text": "And PlayStation? Not until October twenty twenty three. That's seventeen years after launch!"},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}

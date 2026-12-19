@@ -6,6 +6,7 @@ record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headli
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
 myth/truth scenes take "icon" (calendar|testacc|generator|shield), "big" and "sub" headlines, and optional "stamp".
+platform scenes take "icon" (monitor|tablet|phone|console|gamepad), "big" (a year on the 2006-2023 timeline) and "sub".
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -34,6 +35,7 @@ PALETTES = {
     "generic": ((0.05, 0.20, 0.40), (0.02, 0.05, 0.15)),
     "myth": ((0.45, 0.06, 0.08), (0.12, 0.02, 0.10)),
     "truth": ((0.05, 0.38, 0.25), (0.02, 0.10, 0.20)),
+    "platform": ((0.08, 0.22, 0.48), (0.04, 0.06, 0.20)),
 }
 
 # ---------------- audio ----------------
@@ -379,6 +381,119 @@ def myth_art(ctx, name, t):
         ctx.rectangle(-10, 40, 20, 70); ctx.fill()
         ctx.restore()
 
+def gamepad(ctx, x, y, s, body, t):
+    """Generic game controller centred at (x, y); s = half-width."""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s / 300, s / 300)
+    ctx.new_path()
+    ctx.move_to(-200, -110); ctx.line_to(200, -110)
+    ctx.curve_to(300, -110, 330, 40, 300, 150); ctx.curve_to(280, 220, 200, 220, 170, 150)
+    ctx.line_to(120, 70); ctx.line_to(-120, 70); ctx.line_to(-170, 150)
+    ctx.curve_to(-200, 220, -280, 220, -300, 150); ctx.curve_to(-330, 40, -300, -110, -200, -110)
+    ctx.close_path(); fill_stroke(ctx, body, lw=10)
+    # d-pad
+    ctx.set_source_rgb(0.15, 0.15, 0.2)
+    ctx.rectangle(-215, -50, 30, 90); ctx.fill(); ctx.rectangle(-245, -20, 90, 30); ctx.fill()
+    # face buttons (plain coloured dots)
+    for i, (dx, dy, col) in enumerate(((200, -45, (0.95, 0.8, 0.1)), (245, -5, (0.95, 0.3, 0.3)),
+                                        (155, -5, (0.3, 0.6, 1.0)), (200, 35, (0.3, 0.85, 0.4)))):
+        glow = 1.0 + 0.15 * (math.sin(t * 6 + i * 1.6) > 0.6)
+        ctx.new_path(); ctx.arc(dx, dy, 22 * glow, 0, 2 * math.pi); fill_stroke(ctx, col, lw=5)
+    # sticks
+    for dx in (-80, 80):
+        ctx.new_path(); ctx.arc(dx + 8 * math.sin(t * 3 + dx), 60, 40, 0, 2 * math.pi); fill_stroke(ctx, (0.2, 0.2, 0.25), lw=6)
+    ctx.restore()
+
+def mini_world(ctx, x, y, w, h, t):
+    """Tiny blocky game world filling a screen rect (already clipped by caller)."""
+    ctx.set_source_rgb(0.55, 0.78, 0.98); ctx.rectangle(x, y, w, h); ctx.fill()
+    ctx.set_source_rgb(0.3, 0.75, 0.35); ctx.rectangle(x, y + h * 0.72, w, h * 0.28); ctx.fill()
+    cols = [(0.95, 0.25, 0.25), (0.95, 0.8, 0.1), (0.25, 0.55, 0.95)]
+    for i, col in enumerate(cols):
+        bh = h * (0.18 + 0.08 * i) + h * 0.03 * math.sin(t * 2 + i)
+        ctx.set_source_rgb(*col); ctx.rectangle(x + w * (0.12 + 0.28 * i), y + h * 0.72 - bh, w * 0.18, bh); ctx.fill()
+
+def platform_art(ctx, name, t):
+    """Device illustrations, drawn between y=600 and y=1150."""
+    cx = W / 2
+    k = ease_out(t / 0.4)
+    ctx.save(); ctx.translate(cx, 880); ctx.scale(k, k); ctx.translate(-cx, -880)
+    if name == "monitor":
+        sx, sy, sw, sh = cx - 330, 640, 660, 420
+        rrect(ctx, cx - 40, sy + sh, 80, 70, 6); fill_stroke(ctx, (0.55, 0.55, 0.6), lw=8)
+        rrect(ctx, cx - 170, sy + sh + 60, 340, 40, 14); fill_stroke(ctx, (0.6, 0.6, 0.65), lw=8)
+        rrect(ctx, sx, sy, sw, sh, 26); fill_stroke(ctx, (0.18, 0.18, 0.22), lw=10)
+        ctx.save(); rrect(ctx, sx + 30, sy + 30, sw - 60, sh - 60, 12); ctx.clip()
+        mini_world(ctx, sx + 30, sy + 30, sw - 60, sh - 60, t)
+        avatar(ctx, sx + sw * 0.78, sy + sh * 0.58, 55, t, shirt=(0.95, 0.35, 0.2))
+        ctx.restore()
+    elif name == "tablet":
+        ctx.save(); ctx.translate(cx - 120, 890); ctx.rotate(-0.08)
+        rrect(ctx, -200, -260, 400, 520, 36); fill_stroke(ctx, (0.15, 0.15, 0.18), lw=10)
+        ctx.save(); rrect(ctx, -175, -235, 350, 470, 18); ctx.clip()
+        mini_world(ctx, -175, -235, 350, 470, t); ctx.restore()
+        ctx.restore()
+        ctx.save(); ctx.translate(cx + 220, 960); ctx.rotate(0.1 + 0.03 * math.sin(t * 2))
+        rrect(ctx, -110, -210, 220, 420, 34); fill_stroke(ctx, (0.92, 0.92, 0.95), lw=10)
+        rrect(ctx, -92, -185, 184, 370, 18); fill_stroke(ctx, (0.1, 0.12, 0.2), lw=4)
+        cols = [(0.95, 0.3, 0.3), (0.3, 0.6, 1.0), (1.0, 0.8, 0.15), (0.35, 0.85, 0.4), (0.7, 0.35, 0.95), (1.0, 0.55, 0.2)]
+        for i, col in enumerate(cols):
+            a = ease_out((t - 0.3 - 0.12 * i) / 0.25)
+            if a <= 0: continue
+            px, py = -45 + (i % 2) * 90, -110 + (i // 2) * 110
+            ctx.save(); ctx.translate(px, py); ctx.scale(a, a)
+            rrect(ctx, -34, -34, 68, 68, 16); fill_stroke(ctx, col, lw=4); ctx.restore()
+        ctx.restore()
+    elif name == "phone":
+        ctx.save(); ctx.translate(cx - 140, 890); ctx.rotate(-0.06 + 0.03 * math.sin(t * 2))
+        rrect(ctx, -160, -280, 320, 560, 44); fill_stroke(ctx, (0.25, 0.7, 0.35), lw=10)
+        ctx.save(); rrect(ctx, -135, -250, 270, 500, 24); ctx.clip()
+        mini_world(ctx, -135, -250, 270, 500, t)
+        avatar(ctx, 20, 70, 70, t, shirt=(0.6, 0.2, 0.9), arm_wave=1.0)
+        ctx.restore(); ctx.restore()
+        # hourglass: "had to wait"
+        ctx.save(); ctx.translate(cx + 260, 880); ctx.rotate(math.pi * ease_out((t % 2.0 - 1.4) / 0.5))
+        for sy_ in (-1, 1):
+            rrect(ctx, -110, sy_ * 190 - 20, 220, 40, 12); fill_stroke(ctx, (0.6, 0.38, 0.18), lw=8)
+        ctx.new_path(); ctx.move_to(-85, -170); ctx.line_to(85, -170); ctx.line_to(12, 0); ctx.line_to(85, 170)
+        ctx.line_to(-85, 170); ctx.line_to(-12, 0); ctx.close_path(); fill_stroke(ctx, (0.85, 0.93, 1.0), lw=8)
+        q = (t % 2.0) / 2.0
+        ctx.set_source_rgb(1.0, 0.8, 0.3)
+        ctx.new_path(); ctx.move_to(-70 * (1 - q), -150 + 150 * q); ctx.line_to(70 * (1 - q), -150 + 150 * q)
+        ctx.line_to(8, -8); ctx.line_to(-8, -8); ctx.close_path(); ctx.fill()
+        ctx.new_path(); ctx.move_to(-75, 160); ctx.line_to(75, 160); ctx.line_to(75 * (1 - q * 0.6), 160 - 120 * q)
+        ctx.line_to(-75 * (1 - q * 0.6), 160 - 120 * q); ctx.close_path(); ctx.fill()
+        ctx.restore()
+    elif name == "console":
+        rrect(ctx, cx - 300, 610, 600, 190, 30); fill_stroke(ctx, (0.12, 0.12, 0.14), lw=10)
+        ctx.set_source_rgb(0.25, 0.25, 0.3); ctx.rectangle(cx - 240, 670, 300, 14); ctx.fill()
+        ctx.new_path(); ctx.arc(cx + 210, 705, 26, 0, 2 * math.pi)
+        fill_stroke(ctx, (0.3, 0.95, 0.4) if math.sin(t * 4) > -0.3 else (0.1, 0.4, 0.15), lw=5)
+        gamepad(ctx, cx, 950, 290, (0.85, 0.87, 0.9), t)
+    else:  # gamepad
+        ctx.save(); ctx.translate(cx, 890); ctx.rotate(0.06 * math.sin(t * 2.2)); ctx.translate(-cx, -890)
+        gamepad(ctx, cx, 860, 400, (0.15, 0.35, 0.85), t)
+        ctx.restore()
+        for i in range(6):
+            q = (t * 0.6 + i / 6) % 1
+            text_outline(ctx, "!", (95, 985, 120, 960, 80, 1000)[i], 1150 - 450 * q, 110,
+                         rgb=(1.0, 0.85, 0.2), outline=10, alpha=math.sin(q * math.pi))
+    ctx.restore()
+
+TIMELINE = [2006, 2012, 2014, 2016, 2023]
+
+def timeline_strip(ctx, year, t):
+    """Year timeline at y=1215 with the current stop highlighted."""
+    x0, x1, y = 120, W - 120, 1215
+    ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(22); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(x0, y); ctx.line_to(x1, y); ctx.stroke()
+    ctx.set_source_rgb(0.85, 0.85, 0.9); ctx.set_line_width(10); ctx.move_to(x0, y); ctx.line_to(x1, y); ctx.stroke()
+    for yr in TIMELINE:
+        x = x0 + (yr - TIMELINE[0]) / (TIMELINE[-1] - TIMELINE[0]) * (x1 - x0)
+        cur = yr == year; done = year is not None and yr <= year
+        r = 26 * (1 + 0.15 * math.sin(t * 6)) if cur else 16
+        ctx.new_path(); ctx.arc(x, y, r, 0, 2 * math.pi)
+        fill_stroke(ctx, (1.0, 0.85, 0.2) if cur else ((0.3, 0.85, 0.45) if done else (0.4, 0.4, 0.5)), lw=6)
+
 # ---------------- scenes ----------------
 FLOATERS = [(random.Random(i).random(), random.Random(i * 7 + 1).random(), random.Random(i * 13 + 2).uniform(40, 140)) for i in range(18)]
 
@@ -467,8 +582,13 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth"):
-        if typ in ("myth", "truth"):
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform"):
+        if typ == "platform":
+            platform_art(ctx, sc.get("icon"), t)
+            try: yr = int(sc.get("big", ""))
+            except ValueError: yr = None
+            timeline_strip(ctx, yr, t)
+        elif typ in ("myth", "truth"):
             myth_art(ctx, sc.get("icon"), t)
             k = ease_out((t - dur * 0.6) / 0.25) if sc.get("stamp") else 0
             if k > 0:
