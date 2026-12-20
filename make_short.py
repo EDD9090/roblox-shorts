@@ -7,6 +7,7 @@ rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
 myth/truth scenes take "icon" (calendar|testacc|generator|shield), "big" and "sub" headlines, and optional "stamp".
 platform scenes take "icon" (monitor|tablet|phone|console|gamepad), "big" (a year on the 2006-2023 timeline) and "sub".
+event scenes take "icon" (egg|award|hatch|stock), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -36,6 +37,7 @@ PALETTES = {
     "myth": ((0.45, 0.06, 0.08), (0.12, 0.02, 0.10)),
     "truth": ((0.05, 0.38, 0.25), (0.02, 0.10, 0.20)),
     "platform": ((0.08, 0.22, 0.48), (0.04, 0.06, 0.20)),
+    "event": ((0.30, 0.10, 0.45), (0.05, 0.12, 0.30)),
 }
 
 # ---------------- audio ----------------
@@ -479,6 +481,92 @@ def platform_art(ctx, name, t):
                          rgb=(1.0, 0.85, 0.2), outline=10, alpha=math.sin(q * math.pi))
     ctx.restore()
 
+def egg_shape(ctx, x, y, s, col, stripe, rot=0.0):
+    """Decorated egg centred at (x, y); s = half-height."""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s / 100, s / 100)
+    def path():
+        ctx.new_path(); ctx.move_to(0, -100)
+        ctx.curve_to(55, -100, 78, -10, 78, 30); ctx.curve_to(78, 75, 42, 100, 0, 100)
+        ctx.curve_to(-42, 100, -78, 75, -78, 30); ctx.curve_to(-78, -10, -55, -100, 0, -100); ctx.close_path()
+    path(); ctx.set_source_rgb(*col); ctx.fill()
+    ctx.save(); path(); ctx.clip()
+    ctx.set_source_rgb(*stripe)
+    ctx.rectangle(-100, -5, 200, 26); ctx.fill()
+    ctx.set_line_width(9); ctx.move_to(-100, 52)
+    for i in range(10): ctx.line_to(-100 + (i + 1) * 20, 52 + (14 if i % 2 == 0 else -14) * -1)
+    ctx.stroke()
+    for dx, dy in ((-30, -45), (25, -60), (35, -30)):
+        ctx.new_path(); ctx.arc(dx, dy, 9, 0, 2 * math.pi); ctx.fill()
+    ctx.restore()
+    path(); ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(7); ctx.stroke()
+    ctx.restore()
+
+def event_art(ctx, name, t):
+    """Event illustrations, drawn between y=590 and y=1250."""
+    cx = W / 2
+    k = ease_out(t / 0.4)
+    if name == "egg":
+        ctx.save(); ctx.translate(cx, 900); ctx.scale(k, k)
+        egg_shape(ctx, 0, 0, 270, (0.45, 0.75, 1.0), (1.0, 0.85, 0.2), rot=0.12 * math.sin(t * 5))
+        ctx.restore()
+        for i in range(8):
+            a = i * math.pi / 4 + t * 0.8
+            ctx.save(); ctx.translate(cx + 400 * math.cos(a), 900 + 330 * math.sin(a)); ctx.rotate(t * 2 + i)
+            ctx.set_source_rgba(1, 1, 0.6, 0.85)
+            for j in range(4):
+                ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(9, 34); ctx.line_to(-9, 34)
+            ctx.fill(); ctx.restore()
+    elif name == "hatch":
+        cols = [(0.95, 0.4, 0.55), (0.45, 0.8, 0.45), (0.45, 0.65, 1.0), (1.0, 0.75, 0.2), (0.75, 0.45, 0.95)]
+        stripes = [(1, 1, 1), (1.0, 0.9, 0.3), (0.2, 0.2, 0.4)]
+        for i in range(15):
+            a = ease_out((t - 0.12 * i) / 0.3)
+            if a <= 0: continue
+            r, c = divmod(i, 5)
+            ctx.save(); ctx.translate(150 + c * 195, 690 + r * 215 + 10 * math.sin(t * 3 + i)); ctx.scale(a, a)
+            egg_shape(ctx, 0, 0, 88, cols[(i + r) % 5], stripes[i % 3], rot=0.15 * math.sin(t * 4 + i))
+            ctx.restore()
+    elif name == "award":
+        for side in (-1, 1):
+            g = cairo.LinearGradient(cx + side * 420, 560, cx, 1200)
+            g.add_color_stop_rgba(0, 1, 1, 0.8, 0.0); g.add_color_stop_rgba(1, 1, 1, 0.8, 0.25)
+            ctx.set_source(g); ctx.new_path(); ctx.move_to(cx + side * 460, 560); ctx.line_to(cx + side * 380, 560)
+            ctx.line_to(cx + side * 40 + 60 * math.sin(t * 1.5 + side), 1220); ctx.line_to(cx + side * 260 + 60 * math.sin(t * 1.5 + side), 1220)
+            ctx.close_path(); ctx.fill()
+        ctx.save(); ctx.translate(cx, 770); ctx.scale(k * 0.8, k * 0.8); ctx.rotate(0.05 * math.sin(t * 2))
+        ctx.new_path()
+        for i in range(10):
+            r = 250 if i % 2 == 0 else 110
+            a = -math.pi / 2 + i * math.pi / 5
+            ctx.line_to(r * math.cos(a), r * math.sin(a))
+        ctx.close_path(); fill_stroke(ctx, (1.0, 0.8, 0.15), lw=12)
+        rrect(ctx, -40, 200, 80, 90, 8); fill_stroke(ctx, (0.9, 0.65, 0.1), lw=8)
+        rrect(ctx, -160, 280, 320, 70, 14); fill_stroke(ctx, (0.35, 0.2, 0.1), lw=10)
+        ctx.restore()
+        for i in range(5):
+            avatar(ctx, 140 + i * 200, 1150 + 6 * math.sin(t * 5 + i), 64, t + i,
+                   shirt=[(0.95, 0.3, 0.3), (0.3, 0.6, 1.0), (0.35, 0.85, 0.4), (0.7, 0.35, 0.95), (1.0, 0.6, 0.2)][i],
+                   arm_wave=1.0 if i % 2 == 0 else 0.0)
+    else:  # stock chart
+        x0, y0, x1, y1 = 140, 640, 940, 1180
+        rrect(ctx, x0 - 30, y0 - 30, x1 - x0 + 60, y1 - y0 + 60, 26); fill_stroke(ctx, (0.08, 0.1, 0.16), stroke=(1, 1, 1), lw=8)
+        ctx.set_source_rgba(1, 1, 1, 0.12); ctx.set_line_width(3)
+        for i in range(1, 5):
+            ctx.move_to(x0, y0 + i * (y1 - y0) / 5); ctx.line_to(x1, y0 + i * (y1 - y0) / 5); ctx.stroke()
+        pts = [(0, 0.1), (0.15, 0.22), (0.3, 0.18), (0.45, 0.4), (0.6, 0.36), (0.75, 0.62), (0.9, 0.78), (1.0, 0.9)]
+        g = ease_out(t / 1.6)
+        ctx.save(); ctx.rectangle(x0 - 20, y0 - 40, (x1 - x0 + 40) * g + 1, y1 - y0 + 80); ctx.clip()
+        for lw, col in ((26, (0, 0, 0)), (14, (0.3, 0.95, 0.45))):
+            ctx.new_path()
+            for px, py in pts: ctx.line_to(x0 + px * (x1 - x0), y1 - py * (y1 - y0))
+            ctx.set_source_rgb(*col); ctx.set_line_width(lw); ctx.set_line_join(cairo.LINE_JOIN_ROUND); ctx.stroke()
+        ctx.restore()
+        if g > 0.95:
+            ax, ay = x1, y1 - 0.9 * (y1 - y0)
+            ctx.save(); ctx.translate(ax, ay); ctx.rotate(-0.9); ctx.scale(1 + 0.1 * math.sin(t * 6), 1 + 0.1 * math.sin(t * 6))
+            ctx.new_path(); ctx.move_to(60, 0); ctx.line_to(-20, -50); ctx.line_to(-20, 50); ctx.close_path()
+            fill_stroke(ctx, (0.3, 0.95, 0.45), lw=8); ctx.restore()
+
 TIMELINE = [2006, 2012, 2014, 2016, 2023]
 
 def timeline_strip(ctx, year, t):
@@ -582,8 +670,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform"):
-        if typ == "platform":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event"):
+        if typ == "event":
+            event_art(ctx, sc.get("icon"), t)
+        elif typ == "platform":
             platform_art(ctx, sc.get("icon"), t)
             try: yr = int(sc.get("big", ""))
             except ValueError: yr = None

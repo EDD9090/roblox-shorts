@@ -1,0 +1,11 @@
+{
+  "title": "Roblox's 4 BIGGEST Events Ever 🥚🏆 #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "Four of the biggest moments in Roblox history. The last one is worth billions."},
+    {"type": "event", "icon": "egg", "badge": "EVENT #1", "big": "2008", "sub": "THE VERY FIRST EGG HUNT", "text": "It started small. Roblox held its very first Egg Hunt back in two thousand eight."},
+    {"type": "event", "icon": "award", "badge": "EVENT #2", "big": "4,000,000+", "sub": "PLAYERS AT THE SAME TIME", "text": "In twenty twenty, the Bloxy Awards show pulled in over four million players at once."},
+    {"type": "event", "icon": "hatch", "badge": "EVENT #3", "big": "100 EGGS", "sub": "THE HATCH, JULY 2025", "text": "Then in July twenty twenty five, The Hatch brought egg hunting back, with one hundred eggs across hundreds of games."},
+    {"type": "event", "icon": "stock", "badge": "EVENT #4", "big": "$45 BILLION", "sub": "1ST DAY ON THE STOCK MARKET", "text": "And on March tenth, twenty twenty one, Roblox hit the stock market. After one day, it was worth over forty five billion dollars. More than E A!"},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}
