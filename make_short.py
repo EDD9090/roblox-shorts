@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
 myth/truth scenes take "icon" (calendar|testacc|generator|shield), "big" and "sub" headlines, and optional "stamp".
 platform scenes take "icon" (monitor|tablet|phone|console|gamepad), "big" (a year on the 2006-2023 timeline) and "sub".
 event scenes take "icon" (egg|award|hatch|stock), "big" and "sub" headlines.
+evo scenes take "icon" (r6|r15|rthro|face|camera), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -38,6 +39,7 @@ PALETTES = {
     "truth": ((0.05, 0.38, 0.25), (0.02, 0.10, 0.20)),
     "platform": ((0.08, 0.22, 0.48), (0.04, 0.06, 0.20)),
     "event": ((0.30, 0.10, 0.45), (0.05, 0.12, 0.30)),
+    "evo": ((0.12, 0.30, 0.50), (0.20, 0.06, 0.32)),
 }
 
 # ---------------- audio ----------------
@@ -567,6 +569,145 @@ def event_art(ctx, name, t):
             ctx.new_path(); ctx.move_to(60, 0); ctx.line_to(-20, -50); ctx.line_to(-20, 50); ctx.close_path()
             fill_stroke(ctx, (0.3, 0.95, 0.45), lw=8); ctx.restore()
 
+def anim_head(ctx, x, y, s, t, skin=(1.0, 0.82, 0.15), talk=True):
+    """Big expressive head centred at (x, y); s = half-width. Blinks, raises brows, talks."""
+    rrect(ctx, x - s, y - s, 2 * s, 2 * s, s * 0.4); fill_stroke(ctx, skin, lw=s * 0.06)
+    blink = 0.12 if (t % 2.2) > 2.05 else 1.0
+    brow = s * 0.08 * (0.5 + 0.5 * math.sin(t * 3))
+    ctx.set_source_rgb(0, 0, 0)
+    for ex in (-0.38, 0.38):
+        ctx.save(); ctx.translate(x + ex * s, y - s * 0.15); ctx.scale(1, blink)
+        ctx.new_path(); ctx.arc(0, 0, s * 0.13, 0, 2 * math.pi); ctx.fill(); ctx.restore()
+        ctx.set_line_width(s * 0.07); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.move_to(x + ex * s - s * 0.16, y - s * 0.42 - brow); ctx.line_to(x + ex * s + s * 0.16, y - s * 0.46 - brow); ctx.stroke()
+    m = 0.5 + 0.5 * math.sin(t * 9) if talk else 0.3
+    ctx.save(); ctx.translate(x, y + s * 0.38); ctx.scale(1, 0.25 + 0.75 * m)
+    ctx.new_path(); ctx.arc(0, 0, s * 0.3, 0, 2 * math.pi); ctx.restore()
+    ctx.set_source_rgb(0.45, 0.08, 0.1); ctx.fill_preserve(); ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(s * 0.05); ctx.stroke()
+
+def evo_art(ctx, name, t):
+    """Avatar evolution illustrations, drawn between y=590 and y=1250."""
+    cx = W / 2
+    k = ease_out(t / 0.4)
+    if name == "r6":
+        ctx.save(); ctx.translate(cx, 930); ctx.scale(k, k); ctx.translate(-cx, -930)
+        avatar(ctx, cx, 900, 230, 0.0, shirt=(0.2, 0.45, 0.95), pants=(0.25, 0.7, 0.3))
+        ctx.restore()
+        spots = [(cx, 615), (cx, 900), (cx - 180, 900), (cx + 180, 900), (cx - 60, 1130), (cx + 60, 1130)]
+        for i, (px, py) in enumerate(spots):
+            a = ease_out((t - 0.6 - 0.3 * i) / 0.25)
+            if a <= 0: continue
+            ctx.save(); ctx.translate(px, py); ctx.scale(a, a)
+            ctx.new_path(); ctx.arc(0, 0, 44, 0, 2 * math.pi); fill_stroke(ctx, (1.0, 0.25, 0.3), stroke=(1, 1, 1), lw=6)
+            text_outline(ctx, str(i + 1), 0, 20, 56, rgb=(1, 1, 1), outline=6)
+            ctx.restore()
+    elif name == "r15":
+        skin, shirt, pants = (1.0, 0.82, 0.15), (0.95, 0.4, 0.25), (0.25, 0.3, 0.55)
+        sw = math.sin(t * 4)
+        parts = []  # (x, y, w, h, col, pivot_x, pivot_y, angle)
+        parts.append((cx - 80, 600, 160, 150, skin, 0, 0, 0))            # head
+        parts.append((cx - 115, 765, 230, 120, shirt, 0, 0, 0))           # upper torso
+        parts.append((cx - 115, 893, 230, 80, shirt, 0, 0, 0))            # lower torso
+        for side in (-1, 1):
+            ax = cx + side * 180 - 50
+            a1 = side * 0.15 * sw
+            parts += [(ax, 765, 100, 105, skin, cx + side * 180, 765, a1),
+                      (ax, 878, 100, 95, skin, cx + side * 180, 765, a1 + side * 0.25 * (0.5 + 0.5 * sw)),
+                      (ax + 5, 980, 90, 60, skin, cx + side * 180, 765, a1 + side * 0.25 * (0.5 + 0.5 * sw))]
+        for side in (-1, 1):
+            lx = cx + side * 60 - 52
+            a2 = -side * 0.12 * sw
+            parts += [(lx, 981, 104, 115, pants, cx + side * 60, 981, a2),
+                      (lx, 1104, 104, 105, pants, cx + side * 60, 981, a2),
+                      (lx - (10 if side < 0 else -6), 1217, 110, 40, (0.2, 0.2, 0.25), cx + side * 60, 981, a2)]
+        n = 0
+        for i, (x, y, w, h, col, px, py, ang) in enumerate(parts):
+            a = ease_out((t - 0.12 * i) / 0.2)
+            if a <= 0: continue
+            n += 1
+            ctx.save(); ctx.translate(px, py); ctx.rotate(ang); ctx.translate(-px, -py)
+            ctx.translate(x + w / 2, y + h / 2); ctx.scale(a, a)
+            rrect(ctx, -w / 2, -h / 2, w, h, 12); fill_stroke(ctx, col, lw=7)
+            ctx.restore()
+        ctx.set_source_rgb(0, 0, 0)
+        for ex in (-30, 30):
+            rrect(ctx, cx + ex - 9, 650, 18, 32, 6); ctx.fill()
+        ctx.set_line_width(10); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.new_path(); ctx.arc(cx, 690, 40, 0.25 * math.pi, 0.75 * math.pi); ctx.stroke()
+        ctx.save(); ctx.translate(cx + 400, 700); ctx.scale(k, k)
+        ctx.new_path(); ctx.arc(0, 0, 70, 0, 2 * math.pi); fill_stroke(ctx, (0.2, 0.75, 0.4), stroke=(1, 1, 1), lw=6)
+        text_outline(ctx, str(n), 0, 22, 66, rgb=(1, 1, 1), outline=6)
+        ctx.restore()
+    elif name == "rthro":
+        ctx.save(); ctx.translate(cx - 230, 1000); ctx.scale(k, k)
+        avatar(ctx, 0, 0, 120, t, shirt=(0.2, 0.45, 0.95), pants=(0.25, 0.7, 0.3))
+        ctx.restore()
+        g = ease_out((t - 0.4) / 0.8)
+        if g > 0:
+            ctx.save(); ctx.translate(cx + 200, 1250); ctx.scale(0.82, 0.82 * g)
+            col, skin = (0.75, 0.3, 0.95), (0.95, 0.75, 0.55)
+            for side in (-1, 1):  # legs
+                rrect(ctx, side * 38 - 30, -330, 60, 330, 26); fill_stroke(ctx, (0.2, 0.22, 0.35), lw=7)
+            rrect(ctx, -85, -560, 170, 250, 50); fill_stroke(ctx, col, lw=7)   # torso
+            for side in (-1, 1):  # arms
+                ctx.save(); ctx.translate(side * 95, -545); ctx.rotate(side * (0.12 + 0.06 * math.sin(t * 3)))
+                rrect(ctx, -24, 0, 48, 260, 22); fill_stroke(ctx, skin, lw=7); ctx.restore()
+            rrect(ctx, -22, -600, 44, 50, 10); fill_stroke(ctx, skin, lw=7)    # neck
+            ctx.new_path(); ctx.save(); ctx.translate(0, -660); ctx.scale(0.85, 1); ctx.arc(0, 0, 80, 0, 2 * math.pi); ctx.restore()
+            fill_stroke(ctx, skin, lw=7)
+            ctx.set_source_rgb(0.15, 0.1, 0.05)
+            for ex in (-26, 26):
+                ctx.new_path(); ctx.arc(ex, -670, 9, 0, 2 * math.pi); ctx.fill()
+            ctx.restore()
+            a = ease_out((t - 1.2) / 0.4)
+            if a > 0:
+                ctx.set_source_rgba(1, 1, 1, a); ctx.set_line_width(8)
+                ax = cx + 420
+                ctx.move_to(ax, 1245); ctx.line_to(ax, 640); ctx.stroke()
+                for yy, d in ((640, 1), (1245, -1)):
+                    ctx.new_path(); ctx.move_to(ax, yy); ctx.line_to(ax - 26, yy + d * 40); ctx.line_to(ax + 26, yy + d * 40); ctx.close_path(); ctx.fill()
+    elif name == "face":
+        ctx.save(); ctx.translate(cx, 910); ctx.scale(k, k)
+        anim_head(ctx, 0, 0, 260, t)
+        ctx.restore()
+        for i in range(6):
+            q = (t * 0.7 + i / 6) % 1
+            x = (150, 930, 110, 970, 200, 880)[i]
+            ctx.save(); ctx.translate(x, 1200 - 520 * q); ctx.rotate(0.3 * math.sin(t * 2 + i))
+            ctx.new_path(); ctx.arc(0, 0, 40, 0, 2 * math.pi); fill_stroke(ctx, (1.0, 0.85, 0.2), lw=6, alpha=math.sin(q * math.pi))
+            ctx.set_source_rgba(0, 0, 0, math.sin(q * math.pi)); ctx.set_line_width(6)
+            for ex in (-13, 13):
+                ctx.new_path(); ctx.arc(ex, -8, 5, 0, 2 * math.pi); ctx.fill()
+            ctx.new_path(); ctx.arc(0, 2, 20, 0.2 * math.pi, 0.8 * math.pi); ctx.stroke()
+            ctx.restore()
+    else:  # camera
+        ctx.save(); ctx.translate(cx - 230, 920); ctx.scale(k, k); ctx.rotate(-0.06)
+        rrect(ctx, -170, -290, 340, 580, 46); fill_stroke(ctx, (0.15, 0.15, 0.18), lw=10)
+        rrect(ctx, -145, -255, 290, 510, 24); fill_stroke(ctx, (0.08, 0.1, 0.18), lw=4)
+        ctx.new_path(); ctx.arc(0, -232, 12, 0, 2 * math.pi); fill_stroke(ctx, (0.3, 0.6, 1.0), lw=4)
+        # scan frame
+        ctx.set_source_rgb(0.3, 0.95, 0.5); ctx.set_line_width(8)
+        for sx_, sy_ in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            ctx.move_to(sx_ * 115, sy_ * 70 - 10); ctx.line_to(sx_ * 115, sy_ * 115 - 10); ctx.line_to(sx_ * 70, sy_ * 115 - 10); ctx.stroke()
+        q = (t * 0.8) % 1
+        ctx.set_source_rgba(0.3, 0.95, 0.5, 0.6); ctx.rectangle(-110, -120 + 220 * q, 220, 6); ctx.fill()
+        ctx.set_source_rgb(0.3, 0.95, 0.5); ctx.set_line_width(6)
+        ctx.new_path(); ctx.arc(0, -10, 80, 0, 2 * math.pi); ctx.stroke()
+        for ex in (-28, 28):
+            ctx.new_path(); ctx.arc(ex, -30, 8, 0, 2 * math.pi); ctx.fill()
+        m = 0.5 + 0.5 * math.sin(t * 9)
+        ctx.save(); ctx.translate(0, 25); ctx.scale(1, 0.25 + 0.75 * m); ctx.new_path(); ctx.arc(0, 0, 24, 0, 2 * math.pi); ctx.restore(); ctx.stroke()
+        ctx.restore()
+        a = ease_out((t - 0.5) / 0.4)
+        if a > 0:
+            ctx.set_source_rgba(1, 1, 1, a)
+            for i in range(3):
+                x = cx - 20 + i * 40
+                ctx.new_path(); ctx.move_to(x, 880); ctx.line_to(x + 26, 910); ctx.line_to(x, 940); ctx.close_path(); ctx.fill()
+            ctx.save(); ctx.translate(cx + 270, 910); ctx.scale(a, a)
+            anim_head(ctx, 0, 0, 160, t)
+            ctx.restore()
+
 TIMELINE = [2006, 2012, 2014, 2016, 2023]
 
 def timeline_strip(ctx, year, t):
@@ -670,8 +811,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event"):
-        if typ == "event":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo"):
+        if typ == "evo":
+            evo_art(ctx, sc.get("icon"), t)
+        elif typ == "event":
             event_art(ctx, sc.get("icon"), t)
         elif typ == "platform":
             platform_art(ctx, sc.get("icon"), t)
