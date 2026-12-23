@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
@@ -9,6 +9,7 @@ myth/truth scenes take "icon" (calendar|testacc|generator|shield), "big" and "su
 platform scenes take "icon" (monitor|tablet|phone|console|gamepad), "big" (a year on the 2006-2023 timeline) and "sub".
 event scenes take "icon" (egg|award|hatch|stock), "big" and "sub" headlines.
 evo scenes take "icon" (r6|r15|rthro|face|camera), "big" and "sub" headlines.
+creator scenes take "icon" (devex|cash|code|opensource|billion), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -40,6 +41,7 @@ PALETTES = {
     "platform": ((0.08, 0.22, 0.48), (0.04, 0.06, 0.20)),
     "event": ((0.30, 0.10, 0.45), (0.05, 0.12, 0.30)),
     "evo": ((0.12, 0.30, 0.50), (0.20, 0.06, 0.32)),
+    "creator": ((0.05, 0.30, 0.22), (0.10, 0.08, 0.30)),
 }
 
 # ---------------- audio ----------------
@@ -708,6 +710,89 @@ def evo_art(ctx, name, t):
             anim_head(ctx, 0, 0, 160, t)
             ctx.restore()
 
+def bill(ctx, x, y, w, h, rot=0.0, alpha=1.0):
+    """Generic green banknote centred on (x, y)."""
+    if alpha <= 0.01 or w < 30 or h < 20: return
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot)
+    rrect(ctx, -w / 2, -h / 2, w, h, h * 0.1); fill_stroke(ctx, (0.35, 0.78, 0.40), lw=7, alpha=alpha)
+    rrect(ctx, -w / 2 + 16, -h / 2 + 16, w - 32, h - 32, h * 0.07)
+    ctx.set_source_rgba(0.15, 0.50, 0.22, alpha); ctx.set_line_width(5); ctx.stroke()
+    ctx.new_path(); ctx.arc(0, 0, h * 0.3, 0, 2 * math.pi); fill_stroke(ctx, (0.75, 0.95, 0.70), stroke=(0.15, 0.5, 0.22), lw=5, alpha=alpha)
+    text_outline(ctx, "$", 0, h * 0.15, h * 0.42, rgb=(0.1, 0.45, 0.18), outline=1, alpha=alpha)
+    ctx.restore()
+
+def creator_art(ctx, name, t):
+    """Creator-economy illustrations, drawn between y=580 and y=1250."""
+    cx = W / 2
+    if name == "devex":
+        coin(ctx, cx - 280, 890 + 15 * math.sin(t * 3), 150, (0.1, 0.7, 0.3), "R$")
+        k = (t * 1.2) % 1
+        ctx.set_source_rgba(1, 1, 1, 0.9)
+        for i in range(3):
+            x = cx - 90 + i * 70 + 25 * k
+            ctx.new_path(); ctx.move_to(x, 850); ctx.line_to(x + 45, 890); ctx.line_to(x, 930); ctx.close_path(); ctx.fill()
+        a = ease_out((t - 0.4) / 0.5)
+        bill(ctx, cx + 280, 890 - 15 * math.sin(t * 3), 300 * max(a, 0.01), 160 * max(a, 0.01), rot=-0.12, alpha=max(a, 0))
+    elif name == "cash":
+        n = min(9, int(t * 4) + 1)
+        for i in range(n):
+            bill(ctx, cx + 10 * math.sin(i * 1.7), 1180 - i * 62, 420, 190, rot=0.05 * math.sin(i * 2.3))
+        for i in range(5):
+            q = (t * 0.5 + i / 5) % 1
+            text_outline(ctx, "$", 200 + (i % 2) * 680 + 30 * math.sin(i * 3), 1150 - 520 * q, 100,
+                         rgb=(0.5, 1.0, 0.55), outline=10, alpha=math.sin(q * math.pi))
+    elif name == "code":
+        x0, y0, w, h = 130, 610, 820, 600
+        rrect(ctx, x0, y0, w, h, 26); fill_stroke(ctx, (0.10, 0.11, 0.17), stroke=(1, 1, 1), lw=8)
+        ctx.save(); rrect(ctx, x0, y0, w, 80, 26); ctx.clip()
+        ctx.set_source_rgb(0.22, 0.24, 0.34); ctx.paint(); ctx.restore()
+        for i, col in enumerate([(1.0, 0.35, 0.35), (1.0, 0.8, 0.2), (0.3, 0.85, 0.4)]):
+            ctx.new_path(); ctx.arc(x0 + 50 + i * 50, y0 + 40, 15, 0, 2 * math.pi); ctx.set_source_rgb(*col); ctx.fill()
+        lines = [(0, [(0.85, 0.45, 1.0, 120), (0.4, 0.8, 1.0, 220)]), (1, [(0.4, 0.8, 1.0, 180), (1.0, 0.8, 0.3, 260)]),
+                 (1, [(0.85, 0.45, 1.0, 90), (0.6, 1.0, 0.5, 300)]), (2, [(1.0, 0.55, 0.3, 240)]),
+                 (1, [(0.4, 0.8, 1.0, 330)]), (0, [(0.85, 0.45, 1.0, 110)])]
+        shown = t * 3.5
+        for r, (ind, segs) in enumerate(lines):
+            if r > shown: break
+            frac = min(1.0, shown - r)
+            x = x0 + 50 + ind * 60; y = y0 + 125 + r * 75
+            for col in segs:
+                ww = col[3] * frac
+                ctx.set_source_rgb(*col[:3]); rrect(ctx, x, y, max(ww, 8), 30, 12); ctx.fill(); x += col[3] + 24
+        r = min(int(shown), len(lines) - 1)
+        if int(t * 2.5) % 2 == 0:
+            ctx.set_source_rgb(1, 1, 1); ctx.rectangle(x0 + 50, y0 + 125 + (r + 1) * 75 if r < len(lines) - 1 else y0 + 125 + r * 75 + 40, 8, 34)
+            ctx.fill()
+    elif name == "opensource":
+        k = ease_out((t - 0.6) / 0.5)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.save(); ctx.translate(0, -75 * k)
+        for lw, col in ((70, (0, 0, 0)), (48, (0.75, 0.78, 0.85))):
+            ctx.new_path(); ctx.move_to(cx - 140, 950 - 50 * k); ctx.line_to(cx - 140, 850)
+            ctx.arc(cx, 850, 140, math.pi, 2 * math.pi); ctx.line_to(cx + 140, 950)
+            ctx.set_source_rgb(*col); ctx.set_line_width(lw); ctx.stroke()
+        ctx.restore()
+        rrect(ctx, cx - 240, 920, 480, 320, 40); fill_stroke(ctx, (1.0, 0.78, 0.15), lw=10)
+        text_outline(ctx, "{ }", cx, 1130, 160, rgb=(0.2, 0.15, 0.05), outline=2)
+        if k > 0:
+            for i in range(10):
+                a = i * math.pi / 5 + t * 0.6; r = 380 + 20 * math.sin(t * 4 + i)
+                ctx.save(); ctx.translate(cx + r * math.cos(a), 1000 + r * 0.8 * math.sin(a)); ctx.rotate(t * 2 + i)
+                ctx.set_source_rgba(1, 1, 0.6, 0.8 * k)
+                for j in range(4):
+                    ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(7, 26); ctx.line_to(-7, 26)
+                ctx.fill(); ctx.restore()
+    else:  # billion
+        for i in range(14):
+            rr = random.Random(i)
+            q = (t * (0.35 + 0.2 * rr.random()) + rr.random()) % 1
+            bill(ctx, 80 + rr.random() * (W - 160), 580 + q * 680, 220, 110,
+                 rot=math.sin(t * 2 + i) * 0.6, alpha=min(1.0, (1 - q) / 0.15, q / 0.1 + 0.01))
+        s = 1 + 0.05 * math.sin(t * 5)
+        ctx.save(); ctx.translate(cx, 920); ctx.scale(s, s)
+        coin(ctx, 0, 0, 190, (1.0, 0.78, 0.15), "$1B")
+        ctx.restore()
+
 TIMELINE = [2006, 2012, 2014, 2016, 2023]
 
 def timeline_strip(ctx, year, t):
@@ -811,8 +896,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo"):
-        if typ == "evo":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator"):
+        if typ == "creator":
+            creator_art(ctx, sc.get("icon"), t)
+        elif typ == "evo":
             evo_art(ctx, sc.get("icon"), t)
         elif typ == "event":
             event_art(ctx, sc.get("icon"), t)
@@ -862,7 +949,7 @@ def draw_scene(ctx, sc, t, dur):
 
     badge = sc.get("badge")
     if badge:
-        a = ease_out(t / 0.3)
+        a = max(ease_out(t / 0.3), 0.01)
         ctx.save(); ctx.translate(cx, 300); ctx.scale(a, a)
         ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(80)
         w = TE(ctx, badge).width + 100

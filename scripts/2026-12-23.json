@@ -1,0 +1,12 @@
+{
+  "title": "How Roblox Creators Got PAID 💸 $1 BILLION #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "Roblox creators can earn real money from their games. Here's how that all started."},
+    {"type": "creator", "icon": "devex", "badge": "STEP #1", "big": "DEVEX", "sub": "LAUNCHED OCTOBER 2013", "text": "In October twenty thirteen, Roblox launched DevEx, so developers could swap the Robux they earned for real money."},
+    {"type": "creator", "icon": "cash", "badge": "STEP #2", "big": "$29,550", "sub": "PAID OUT IN THE FIRST 2 MONTHS", "text": "In its first two months, developers cashed out about twenty nine thousand dollars."},
+    {"type": "creator", "icon": "code", "badge": "STEP #3", "big": "LUAU", "sub": "AUGUST 2019", "text": "In August twenty nineteen, Roblox launched Luau, its own faster coding language, built from Lua."},
+    {"type": "creator", "icon": "opensource", "badge": "STEP #4", "big": "OPEN SOURCE", "sub": "NOVEMBER 2021", "text": "In November twenty twenty one, Roblox made Luau open source, so anyone can use it for free."},
+    {"type": "creator", "icon": "billion", "badge": "STEP #5", "big": "$1,000,000,000+", "sub": "EARNED BY CREATORS IN 1 YEAR", "text": "And from March twenty twenty four to March twenty twenty five, creators earned over one billion dollars through DevEx."},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}
