@@ -1,0 +1,11 @@
+{
+  "title": "4 SECRET Roblox Chat Commands ⌨️ Try #4! #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "Four secret Roblox chat commands most players never use. Number four feels like hacking, but it's totally allowed."},
+    {"type": "cmd", "icon": "dance", "cmd": "/e dance", "badge": "COMMAND #1", "big": "INSTANT DANCE", "sub": "ALSO TRY DANCE2 & DANCE3", "text": "Type slash E dance in chat, and your avatar starts dancing. Dance two and dance three give you different moves."},
+    {"type": "cmd", "icon": "wave", "cmd": "/e wave", "badge": "COMMAND #2", "big": "SAY HI", "sub": "SAME TRICK, 3 MORE EMOTES", "text": "Slash E wave makes you wave. Swap in point, cheer, or laugh to do those instead."},
+    {"type": "cmd", "icon": "inventory", "cmd": "/e salute", "badge": "COMMAND #3", "big": "ANY EMOTE YOU OWN", "sub": "EVEN IF IT'S NOT EQUIPPED", "text": "Own an emote that isn't equipped? Type slash E and its name, and you can still use it."},
+    {"type": "cmd", "icon": "console", "cmd": "/console", "badge": "COMMAND #4", "big": "SECRET CONSOLE", "sub": "OR JUST PRESS F9", "text": "And slash console opens the developer console. On a computer, you can also just press F nine."},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}

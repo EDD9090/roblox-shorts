@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
@@ -10,6 +10,7 @@ platform scenes take "icon" (monitor|tablet|phone|console|gamepad), "big" (a yea
 event scenes take "icon" (egg|award|hatch|stock), "big" and "sub" headlines.
 evo scenes take "icon" (r6|r15|rthro|face|camera), "big" and "sub" headlines.
 creator scenes take "icon" (devex|cash|code|opensource|billion), "big" and "sub" headlines.
+cmd scenes take "icon" (dance|wave|inventory|console), "cmd" (text typed into a chat bar), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -42,6 +43,7 @@ PALETTES = {
     "event": ((0.30, 0.10, 0.45), (0.05, 0.12, 0.30)),
     "evo": ((0.12, 0.30, 0.50), (0.20, 0.06, 0.32)),
     "creator": ((0.05, 0.30, 0.22), (0.10, 0.08, 0.30)),
+    "cmd": ((0.06, 0.16, 0.34), (0.22, 0.05, 0.30)),
 }
 
 # ---------------- audio ----------------
@@ -793,6 +795,82 @@ def creator_art(ctx, name, t):
         coin(ctx, 0, 0, 190, (1.0, 0.78, 0.15), "$1B")
         ctx.restore()
 
+def chat_bar(ctx, cmd, t):
+    """Chat bar at y=600-700 that types out cmd."""
+    x0, y0, w, h = 110, 600, W - 220, 100
+    rrect(ctx, x0, y0, w, h, 30); fill_stroke(ctx, (0.08, 0.08, 0.12), stroke=(1, 1, 1), lw=6, alpha=0.92)
+    n = int(len(cmd) * max(0.0, min(1.0, (t - 0.2) / 0.8)))
+    shown = cmd[:n]
+    ctx.select_font_face("DejaVu Sans Mono", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(62)
+    ctx.set_source_rgb(1, 1, 1); ctx.move_to(x0 + 40, y0 + 71); ctx.show_text(shown)
+    cw = TE(ctx, shown).x_advance if shown else 0
+    if int(t * 2.5) % 2 == 0 or n < len(cmd):
+        ctx.set_source_rgb(0.4, 0.9, 1.0); ctx.rectangle(x0 + 44 + cw, y0 + 22, 8, 58); ctx.fill()
+
+def cmd_art(ctx, name, t):
+    """Chat-command illustrations, drawn between y=730 and y=1255."""
+    cx = W / 2
+    go = ease_out((t - 1.0) / 0.4)
+    if name == "dance":
+        sway = math.sin(t * 7) * 0.18 * go
+        ctx.save(); ctx.translate(cx, 1010); ctx.rotate(sway); ctx.translate(-cx, -1010)
+        avatar(ctx, cx, 1000, 165, t * (1 + 2 * go), face="smile", shirt=(0.95, 0.35, 0.6), arm_wave=go * (0.5 + 0.5 * math.sin(t * 7)))
+        ctx.restore()
+        for i in range(6):
+            q = (t * 0.6 + i / 6) % 1
+            x = cx + (-1) ** i * (300 + 60 * math.sin(i * 2.1 + t * 2))
+            text_outline(ctx, "\u266a" if i % 2 else "\u266b", x, 1180 - 420 * q, 110, rgb=(1.0, 0.85, 0.25), outline=8,
+                         alpha=go * math.sin(q * math.pi))
+    elif name == "wave":
+        avatar(ctx, cx - 210, 1000, 150, t, face="smile", shirt=(0.2, 0.7, 0.95), arm_wave=go)
+        for i, lab in enumerate(["POINT", "CHEER", "LAUGH"]):
+            a = ease_out((t - 1.2 - i * 0.3) / 0.3)
+            if a <= 0: continue
+            y = 830 + i * 160
+            ctx.save(); ctx.translate(cx + 250, y); ctx.scale(a, a)
+            rrect(ctx, -170, -60, 340, 120, 40); fill_stroke(ctx, (1.0, 0.82, 0.2), lw=7)
+            text_outline(ctx, lab, 0, 24, 66, rgb=(0.15, 0.1, 0.05), outline=1)
+            ctx.restore()
+    elif name == "inventory":
+        glyphs = ["\u266a", "\u2605", "\u2665", "\u263a", "\u270c", "\u2600", "\u26a1", "\u2602"]
+        for i, g in enumerate(glyphs):
+            r, c = divmod(i, 4)
+            x = 160 + c * 200; y = 750 + r * 210
+            hot = i == 5
+            a = ease_out((t - 0.3 - i * 0.06) / 0.3)
+            if a <= 0: continue
+            s = a * (1 + (0.08 * math.sin(t * 6) if hot and go > 0 else 0))
+            ctx.save(); ctx.translate(x + 80, y + 80); ctx.scale(s, s)
+            rrect(ctx, -80, -80, 160, 160, 28)
+            fill_stroke(ctx, (1.0, 0.82, 0.2) if hot and go > 0 else (0.25, 0.3, 0.45), stroke=(1, 1, 1) if hot and go > 0 else (0, 0, 0), lw=7)
+            text_outline(ctx, g, 0, 34, 96, rgb=(1, 1, 1), outline=6)
+            ctx.restore()
+        if go > 0:
+            ctx.save(); ctx.translate(cx, 1200); ctx.scale(go, go)
+            rrect(ctx, -300, -45, 600, 90, 45); fill_stroke(ctx, (0.25, 0.8, 0.4), lw=7)
+            text_outline(ctx, "IN YOUR INVENTORY", 0, 20, 50, rgb=(1, 1, 1), outline=6)
+            ctx.restore()
+    else:  # console
+        x0, y0, w, h = 130, 750, 820, 470
+        rrect(ctx, x0, y0, w, h, 24); fill_stroke(ctx, (0.06, 0.07, 0.10), stroke=(1, 1, 1), lw=7)
+        ctx.save(); rrect(ctx, x0, y0, w, 70, 24); ctx.clip(); ctx.set_source_rgb(0.2, 0.22, 0.3); ctx.paint(); ctx.restore()
+        text_outline(ctx, "DEVELOPER CONSOLE", x0 + 40, y0 + 48, 40, rgb=(1, 1, 1), outline=2, align="left")
+        ctx.select_font_face("DejaVu Sans Mono", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(36)
+        cols = [(0.5, 1.0, 0.55), (0.6, 0.85, 1.0), (1.0, 0.85, 0.3), (0.5, 1.0, 0.55), (0.6, 0.85, 1.0)]
+        lines = ["> memory  412 MB", "> ping    38 ms", "> fps     60", "> scripts ok", "> network ok"]
+        shown = max(0.0, (t - 0.9) * 4)
+        for i, ln in enumerate(lines):
+            if i > shown: break
+            ctx.set_source_rgb(*cols[i]); ctx.move_to(x0 + 40, y0 + 130 + i * 62)
+            ctx.show_text(ln[:int(len(ln) * min(1.0, shown - i))])
+        k = ease_out((t - 1.6) / 0.35)
+        if k > 0:
+            ctx.save(); ctx.translate(x0 + w - 110, y0 + h - 30); ctx.rotate(0.12); ctx.scale(k, k)
+            rrect(ctx, -90, -90, 180, 170, 26); fill_stroke(ctx, (0.92, 0.92, 0.96), lw=8)
+            rrect(ctx, -90, 60, 180, 20, 10); ctx.set_source_rgb(0.6, 0.6, 0.68); ctx.fill()
+            text_outline(ctx, "F9", 0, 24, 80, rgb=(0.1, 0.1, 0.15), outline=1)
+            ctx.restore()
+
 TIMELINE = [2006, 2012, 2014, 2016, 2023]
 
 def timeline_strip(ctx, year, t):
@@ -896,8 +974,11 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator"):
-        if typ == "creator":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd"):
+        if typ == "cmd":
+            chat_bar(ctx, sc.get("cmd", ""), t)
+            cmd_art(ctx, sc.get("icon"), t)
+        elif typ == "creator":
             creator_art(ctx, sc.get("icon"), t)
         elif typ == "evo":
             evo_art(ctx, sc.get("icon"), t)
