@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
@@ -11,6 +11,7 @@ event scenes take "icon" (egg|award|hatch|stock), "big" and "sub" headlines.
 evo scenes take "icon" (r6|r15|rthro|face|camera), "big" and "sub" headlines.
 creator scenes take "icon" (devex|cash|code|opensource|billion), "big" and "sub" headlines.
 cmd scenes take "icon" (dance|wave|inventory|console), "cmd" (text typed into a chat bar), "big" and "sub" headlines.
+outage scenes take "icon" (dark|clock|rumor|database|back), "big" and "sub" headlines, and optional "stamp".
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -44,6 +45,7 @@ PALETTES = {
     "evo": ((0.12, 0.30, 0.50), (0.20, 0.06, 0.32)),
     "creator": ((0.05, 0.30, 0.22), (0.10, 0.08, 0.30)),
     "cmd": ((0.06, 0.16, 0.34), (0.22, 0.05, 0.30)),
+    "outage": ((0.20, 0.05, 0.12), (0.03, 0.03, 0.10)),
 }
 
 # ---------------- audio ----------------
@@ -871,6 +873,128 @@ def cmd_art(ctx, name, t):
             text_outline(ctx, "F9", 0, 24, 80, rgb=(0.1, 0.1, 0.15), outline=1)
             ctx.restore()
 
+def server_rack(ctx, x, y, w, h, t, state):
+    """Server rack with blinking lights. state 0..1 = green..red, -1 = all dark."""
+    rrect(ctx, x, y, w, h, 18); fill_stroke(ctx, (0.18, 0.19, 0.24), lw=8)
+    n = 4; uh = (h - 40) / n
+    for i in range(n):
+        uy = y + 20 + i * uh
+        rrect(ctx, x + 18, uy + 6, w - 36, uh - 12, 8); fill_stroke(ctx, (0.10, 0.11, 0.15), lw=5)
+        for j in range(3):
+            lx = x + w - 60 - j * 42; ly = uy + uh / 2
+            on = math.sin(t * (7 + j * 3) + i * 2.3 + j) > -0.2
+            if state < 0: col = (0.12, 0.12, 0.14)
+            elif (i * 3 + j) / 12 < state: col = (1.0, 0.2, 0.2) if on else (0.35, 0.05, 0.05)
+            else: col = (0.3, 1.0, 0.45) if on else (0.08, 0.3, 0.12)
+            ctx.new_path(); ctx.arc(lx, ly, 12, 0, 2 * math.pi); fill_stroke(ctx, col, lw=4)
+        ctx.set_source_rgb(0.3, 0.32, 0.4); ctx.set_line_width(6)
+        for k in range(4):
+            ctx.move_to(x + 45 + k * 30, uy + 22); ctx.line_to(x + 45 + k * 30, uy + uh - 22); ctx.stroke()
+
+def outage_art(ctx, name, t):
+    """2021 outage illustrations, drawn between y=620 and y=1250."""
+    cx = W / 2
+    if name == "dark":
+        red = ease_out((t - 0.6) / 1.6)
+        for i, x in enumerate((130, 400, 670)):
+            k = ease_out((t - 0.12 * i) / 0.4)
+            if k <= 0: continue
+            ctx.save(); ctx.translate(x + 130, 1230); ctx.scale(1, k); ctx.translate(-(x + 130), -1230)
+            server_rack(ctx, x, 700, 260, 530, t + i, red * 1.2 - 0.1 * i)
+            ctx.restore()
+        if red > 0.6:
+            a = (red - 0.6) / 0.4 * (0.6 + 0.4 * (math.sin(t * 10) > 0))
+            ctx.save(); ctx.translate(cx, 965)
+            ctx.new_path(); ctx.move_to(0, -150); ctx.line_to(170, 140); ctx.line_to(-170, 140); ctx.close_path()
+            fill_stroke(ctx, (1.0, 0.8, 0.1), lw=12, alpha=a)
+            text_outline(ctx, "!", 0, 110, 210, rgb=(0.1, 0.05, 0.0), outline=1, alpha=a)
+            ctx.restore()
+    elif name == "clock":
+        k = ease_out(t / 0.4)
+        ctx.save(); ctx.translate(cx, 850); ctx.scale(0.92 * k, 0.92 * k)
+        ctx.new_path(); ctx.arc(0, 0, 250, 0, 2 * math.pi); fill_stroke(ctx, (0.97, 0.97, 0.97), lw=14)
+        ctx.set_source_rgb(0.15, 0.15, 0.2)
+        for i in range(12):
+            a = i * math.pi / 6
+            ctx.set_line_width(14 if i % 3 == 0 else 7)
+            ctx.move_to(205 * math.sin(a), -205 * math.cos(a)); ctx.line_to(230 * math.sin(a), -230 * math.cos(a)); ctx.stroke()
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for ang, ln, lw, col in ((t * 1.0, 120, 22, (0.15, 0.15, 0.2)), (t * 12.0, 190, 12, (0.9, 0.15, 0.2))):
+            ctx.set_source_rgb(*col); ctx.set_line_width(lw)
+            ctx.move_to(0, 0); ctx.line_to(ln * math.sin(ang), -ln * math.cos(ang)); ctx.stroke()
+        ctx.new_path(); ctx.arc(0, 0, 22, 0, 2 * math.pi); fill_stroke(ctx, (0.9, 0.15, 0.2), lw=6)
+        ctx.restore()
+        for i in range(3):
+            a = ease_out((t - 0.8 - i * 0.5) / 0.3)
+            if a <= 0: continue
+            x = cx + (i - 1) * 300
+            ctx.save(); ctx.translate(x, 1170); ctx.scale(a, a)
+            rrect(ctx, -130, -48, 260, 96, 48); fill_stroke(ctx, (0.9, 0.2, 0.25), lw=7)
+            text_outline(ctx, f"DAY {i + 1}", 0, 22, 58, rgb=(1, 1, 1), outline=6)
+            ctx.restore()
+    elif name == "rumor":
+        k = ease_out(t / 0.4)
+        ctx.save(); ctx.translate(cx, 900); ctx.scale(k, k); ctx.rotate(-0.35 + 0.06 * math.sin(t * 3))
+        rrect(ctx, -300, -120, 600, 240, 120); fill_stroke(ctx, (0.93, 0.80, 0.55), lw=10)
+        ctx.save(); rrect(ctx, -300, -120, 600, 240, 120); ctx.clip()
+        ctx.rectangle(60, -130, 260, 260); ctx.set_source_rgb(0.78, 0.80, 0.85); ctx.fill()
+        ctx.set_source_rgb(0.6, 0.62, 0.68); ctx.set_line_width(5)
+        for i in range(6):
+            ctx.move_to(80 + i * 40, -120); ctx.line_to(60 + i * 40, 120); ctx.stroke()
+        ctx.restore()
+        rrect(ctx, -300, -120, 600, 240, 120); ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(10); ctx.stroke()
+        ctx.set_source_rgb(0.75, 0.6, 0.35); ctx.set_line_width(6)
+        for i in range(3):
+            ctx.move_to(-230 + i * 90, -90); ctx.curve_to(-200 + i * 90, -20, -250 + i * 90, 40, -220 + i * 90, 95); ctx.stroke()
+        ctx.restore()
+        for i in range(4):
+            q = (t * 0.6 + i / 4) % 1
+            text_outline(ctx, "?", (170, 910, 260, 820)[i], 1220 - 480 * q, 130, rgb=(0.4, 0.9, 1.0), outline=12,
+                         alpha=math.sin(q * math.pi))
+    elif name == "database":
+        nodes = []
+        for i in range(6):
+            a = i * math.pi / 3 + math.pi / 6
+            nodes.append((cx + 340 * math.cos(a), 910 + 250 * math.sin(a)))
+        hot = ease_out((t - 0.8) / 1.0)
+        for i, (x, y) in enumerate(nodes):
+            q = (t * 1.5 + i / 6) % 1
+            ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(16); ctx.move_to(cx, 910); ctx.line_to(x, y); ctx.stroke()
+            ctx.set_source_rgb(0.4 + 0.6 * hot, 0.9 - 0.6 * hot, 1.0 - 0.7 * hot); ctx.set_line_width(8)
+            ctx.move_to(cx, 910); ctx.line_to(x, y); ctx.stroke()
+            ctx.new_path(); ctx.arc(cx + (x - cx) * q, 910 + (y - 910) * q, 13, 0, 2 * math.pi); fill_stroke(ctx, (1, 1, 1), lw=4)
+        for i, (x, y) in enumerate(nodes):
+            k = ease_out((t - 0.08 * i) / 0.3)
+            if k <= 0: continue
+            ctx.save(); ctx.translate(x, y); ctx.scale(k, k)
+            rrect(ctx, -70, -60, 140, 120, 16); fill_stroke(ctx, (0.22, 0.24, 0.32), lw=7)
+            for r in range(2):
+                ctx.new_path(); ctx.arc(-35, -22 + r * 44, 10, 0, 2 * math.pi)
+                fill_stroke(ctx, (0.3, 1.0, 0.45) if math.sin(t * 8 + i + r) > 0 else (0.1, 0.35, 0.15), lw=3)
+            ctx.restore()
+        shake = 8 * hot * math.sin(t * 40)
+        ctx.save(); ctx.translate(cx + shake, 910)
+        ctx.new_path(); ctx.arc(0, 0, 130, 0, 2 * math.pi)
+        fill_stroke(ctx, (0.25 + 0.7 * hot, 0.55 - 0.4 * hot, 0.95 - 0.8 * hot), lw=10)
+        text_outline(ctx, "C", 0, 52, 150, rgb=(1, 1, 1), outline=10)
+        ctx.restore()
+        if hot > 0.3:
+            for i in range(3):
+                q = (t * 1.2 + i / 3) % 1
+                ctx.save(); ctx.translate(cx - 60 + 60 * i, 760 - 120 * q)
+                ctx.new_path(); ctx.arc(0, 0, 30 + 30 * q, 0, 2 * math.pi)
+                ctx.set_source_rgba(0.6, 0.6, 0.65, 0.6 * (1 - q)); ctx.fill(); ctx.restore()
+    else:  # back online
+        pct = min(100, int(max(0.0, t - 0.4) / 0.35) * 10)
+        avatar(ctx, cx, 860, 150, t, face="smile", shirt=(0.2, 0.75, 0.4), arm_wave=1.0 if pct >= 100 else 0.0)
+        x0, y0, w, h = 140, 1150, W - 280, 90
+        rrect(ctx, x0, y0, w, h, 45); fill_stroke(ctx, (0.12, 0.12, 0.18), stroke=(1, 1, 1), lw=7)
+        if pct > 0:
+            ctx.save(); rrect(ctx, x0, y0, w, h, 45); ctx.clip()
+            ctx.rectangle(x0, y0, w * pct / 100, h); ctx.set_source_rgb(0.3, 0.9, 0.45); ctx.fill(); ctx.restore()
+            rrect(ctx, x0, y0, w, h, 45); ctx.set_source_rgb(1, 1, 1); ctx.set_line_width(7); ctx.stroke()
+        text_outline(ctx, f"{pct}%", cx, y0 + 66, 64, rgb=(1, 1, 1), outline=8)
+
 TIMELINE = [2006, 2012, 2014, 2016, 2023]
 
 def timeline_strip(ctx, year, t):
@@ -974,8 +1098,16 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd"):
-        if typ == "cmd":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage"):
+        if typ == "outage":
+            outage_art(ctx, sc.get("icon"), t)
+            k = ease_out((t - dur * 0.6) / 0.25) if sc.get("stamp") else 0
+            if k > 0:
+                ctx.save(); ctx.translate(cx, 900); ctx.rotate(-0.16); ctx.scale(1.8 - 0.8 * k, 1.8 - 0.8 * k)
+                rrect(ctx, -330, -100, 660, 200, 24); fill_stroke(ctx, (0.85, 0.08, 0.12), stroke=(1, 1, 1), lw=12, alpha=k)
+                fit_text(ctx, sc["stamp"], 0, 45, 125, max_w=580, rgb=(1, 1, 1), outline=8, alpha=k)
+                ctx.restore()
+        elif typ == "cmd":
             chat_bar(ctx, sc.get("cmd", ""), t)
             cmd_art(ctx, sc.get("icon"), t)
         elif typ == "creator":

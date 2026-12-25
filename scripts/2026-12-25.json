@@ -1,0 +1,12 @@
+{
+  "title": "The Day Roblox Went DARK for 3 Days 😱 #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "In twenty twenty one, all of Roblox went dark for three whole days. Here's what happened."},
+    {"type": "outage", "icon": "dark", "badge": "PART #1", "big": "OCT 28, 2021", "sub": "THE SERVERS START FAILING", "text": "On October twenty eighth, Roblox servers started to struggle. Players online dropped by half, then everything went down."},
+    {"type": "outage", "icon": "clock", "badge": "PART #2", "big": "73 HOURS", "sub": "OFFLINE FOR 3 DAYS", "text": "It stayed down for seventy three hours. And around fifty million people play Roblox every day."},
+    {"type": "outage", "icon": "rumor", "badge": "PART #3", "big": "A FREE BURRITO?", "sub": "WHAT PLAYERS BLAMED", "stamp": "NOPE", "text": "Players blamed a free burrito giveaway in the game. Roblox said that wasn't it."},
+    {"type": "outage", "icon": "database", "badge": "PART #4", "big": "THE REAL CAUSE", "sub": "A NEW FEATURE IN CONSUL", "text": "The real cause was a new feature in Consul, the system that helps over eighteen thousand Roblox servers find each other. Under heavy load, it jammed."},
+    {"type": "outage", "icon": "back", "badge": "PART #5", "big": "HALLOWEEN", "sub": "OCT 31: 100% BACK ONLINE", "text": "Roblox let players back in about ten percent at a time. On Halloween, everyone was finally back."},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}
