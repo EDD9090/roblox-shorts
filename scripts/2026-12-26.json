@@ -1,0 +1,12 @@
+{
+  "title": "The Roblox Logo Changed 5 TIMES 🎨 Remember #1? #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "The Roblox logo has changed way more than you think. Here's every big makeover."},
+    {"type": "logo", "icon": "letters", "badge": "LOGO #1", "big": "2004", "sub": "SIMPLE ARIAL LETTERS", "text": "When Roblox got its name in January two thousand four, the first logo was just simple letters in the Arial font."},
+    {"type": "logo", "icon": "launch", "badge": "LOGO #2", "big": "2006", "sub": "RIGHT BEFORE FULL LAUNCH", "text": "It got redesigned in late two thousand six, right before the game's full launch."},
+    {"type": "logo", "icon": "tilt", "badge": "LOGO #3", "big": "2017", "sub": "BOLD RED, TILTED O", "text": "On January tenth, twenty seventeen, Roblox unveiled a huge rebrand. A bold red logo, with a tilted O."},
+    {"type": "logo", "icon": "mono", "badge": "LOGO #4", "big": "2018", "sub": "THE RED GETS DROPPED", "text": "But less than two years later, in October twenty eighteen, the red was dropped for black and white."},
+    {"type": "logo", "icon": "font", "badge": "LOGO #5", "big": "2022", "sub": "SOFTER GOTHAM FONT", "text": "And in August twenty twenty two, it was refreshed again, with a softer, extra bold Gotham font."},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}

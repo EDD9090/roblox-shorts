@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|logo|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
@@ -46,6 +46,7 @@ PALETTES = {
     "creator": ((0.05, 0.30, 0.22), (0.10, 0.08, 0.30)),
     "cmd": ((0.06, 0.16, 0.34), (0.22, 0.05, 0.30)),
     "outage": ((0.20, 0.05, 0.12), (0.03, 0.03, 0.10)),
+    "logo": ((0.10, 0.22, 0.40), (0.28, 0.06, 0.26)),
 }
 
 # ---------------- audio ----------------
@@ -995,10 +996,62 @@ def outage_art(ctx, name, t):
             rrect(ctx, x0, y0, w, h, 45); ctx.set_source_rgb(1, 1, 1); ctx.set_line_width(7); ctx.stroke()
         text_outline(ctx, f"{pct}%", cx, y0 + 66, 64, rgb=(1, 1, 1), outline=8)
 
-TIMELINE = [2006, 2012, 2014, 2016, 2023]
+TIMELINE_DEFAULT = [2006, 2012, 2014, 2016, 2023]
+LOGO_TIMELINE = [2004, 2006, 2017, 2018, 2022]
 
-def timeline_strip(ctx, year, t):
+def logo_art(ctx, name, t):
+    """Generic design-studio art for logo history (no real logo is drawn)."""
+    cx, cy = W / 2, 820
+    # easel canvas
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(0.03 * math.sin(t * 1.5))
+    ctx.set_source_rgb(0.45, 0.28, 0.12); ctx.set_line_width(26); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(-230, 120); ctx.line_to(-300, 380); ctx.stroke(); ctx.move_to(230, 120); ctx.line_to(300, 380); ctx.stroke()
+    rrect(ctx, -330, -230, 660, 380, 24); fill_stroke(ctx, (0.97, 0.96, 0.92), lw=10)
+    k = ease_out((t - 0.3) / 0.6)
+    if name == "letters":
+        cols = [(0.9, 0.2, 0.2), (0.2, 0.6, 0.95), (0.2, 0.75, 0.3), (0.95, 0.75, 0.1), (0.6, 0.3, 0.85)]
+        for i in range(5):
+            a = ease_out((t - 0.2 - i * 0.15) / 0.3)
+            if a > 0:
+                text_outline(ctx, "Aa", -240 + i * 120, -10 + 10 * math.sin(t * 3 + i), 76, rgb=cols[i], outline=6, alpha=a, bold=False)
+        text_outline(ctx, "ARIAL", 0, 110, 70, rgb=(0.2, 0.2, 0.2), outline=0, alpha=max(k, 0.01))
+    elif name == "launch":
+        for i, col in enumerate([(0.9, 0.2, 0.2), (0.2, 0.5, 0.95), (0.95, 0.8, 0.1)]):
+            hgt = 80 + 50 * i
+            brick(ctx, -230 + i * 160, 90 - hgt * k, 130, max(hgt * k, 1), col)
+        ctx.save(); ctx.translate(200, -60 - 160 * ((t * 0.6) % 1)); ctx.rotate(-0.4)
+        ctx.move_to(0, -70); ctx.line_to(35, 20); ctx.line_to(-35, 20); ctx.close_path(); fill_stroke(ctx, (0.9, 0.9, 0.95), lw=6)
+        ctx.restore()
+    elif name == "tilt":
+        rrect(ctx, -300, -200, 600, 320, 18); ctx.set_source_rgb(0.86, 0.1, 0.14); ctx.fill()
+        ctx.save(); ctx.translate(0, -40); ctx.rotate(0.26 * k + 0.05 * math.sin(t * 3))
+        text_outline(ctx, "O", 0, 70, 200, rgb=(1, 1, 1), outline=10)
+        ctx.restore()
+        text_outline(ctx, "TILTED O", 0, 115, 56, rgb=(1, 1, 1), outline=6, alpha=max(k, 0.01))
+    elif name == "mono":
+        sw = 0.5 + 0.5 * math.sin(t * 2)
+        rrect(ctx, -300, -200, 300, 320, 18); ctx.set_source_rgb(0.86 * (1 - k), 0.1 * (1 - k), 0.14 * (1 - k)); ctx.fill()
+        rrect(ctx, 0, -200, 300, 320, 18); ctx.set_source_rgb(1, 1, 1); ctx.fill()
+        text_outline(ctx, "BLACK", -150, -20, 60, rgb=(1, 1, 1), outline=0, alpha=max(k, 0.01))
+        text_outline(ctx, "WHITE", 150, -20, 60, rgb=(0, 0, 0), outline=0, alpha=max(k, 0.01))
+    else:  # font
+        s_ = 1 + 0.06 * math.sin(t * 4)
+        ctx.save(); ctx.scale(s_, s_)
+        text_outline(ctx, "Aa", 0, 30, 220, rgb=(0.12, 0.12, 0.14), outline=0)
+        ctx.restore()
+        text_outline(ctx, "GOTHAM", 0, 120, 60, rgb=(0.3, 0.3, 0.35), outline=0, alpha=max(k, 0.01))
+    ctx.restore()
+    # paint brush
+    bx, by = cx + 400 + 15 * math.sin(t * 4), cy - 230 + 30 * math.cos(t * 4)
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(0.7)
+    rrect(ctx, -14, 0, 28, 200, 12); fill_stroke(ctx, (0.85, 0.55, 0.2), lw=6)
+    rrect(ctx, -20, -40, 40, 50, 8); fill_stroke(ctx, (0.75, 0.75, 0.8), lw=6)
+    ctx.move_to(-20, -40); ctx.line_to(0, -100); ctx.line_to(20, -40); ctx.close_path(); fill_stroke(ctx, (1.0, 0.85, 0.2), lw=6)
+    ctx.restore()
+
+def timeline_strip(ctx, year, t, stops=None):
     """Year timeline at y=1215 with the current stop highlighted."""
+    TIMELINE = stops or TIMELINE_DEFAULT
     x0, x1, y = 120, W - 120, 1215
     ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(22); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.move_to(x0, y); ctx.line_to(x1, y); ctx.stroke()
@@ -1098,8 +1151,13 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage"):
-        if typ == "outage":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo"):
+        if typ == "logo":
+            logo_art(ctx, sc.get("icon"), t)
+            try: yr = int(sc.get("big", ""))
+            except ValueError: yr = None
+            timeline_strip(ctx, yr, t, LOGO_TIMELINE)
+        elif typ == "outage":
             outage_art(ctx, sc.get("icon"), t)
             k = ease_out((t - dur * 0.6) / 0.25) if sc.get("stamp") else 0
             if k > 0:
