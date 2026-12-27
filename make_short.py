@@ -12,6 +12,7 @@ evo scenes take "icon" (r6|r15|rthro|face|camera), "big" and "sub" headlines.
 creator scenes take "icon" (devex|cash|code|opensource|billion), "big" and "sub" headlines.
 cmd scenes take "icon" (dance|wave|inventory|console), "cmd" (text typed into a chat bar), "big" and "sub" headlines.
 outage scenes take "icon" (dark|clock|rumor|database|back), "big" and "sub" headlines, and optional "stamp".
+pet scenes take "icon" (house|egg|visits|crown|crowd), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -47,6 +48,7 @@ PALETTES = {
     "cmd": ((0.06, 0.16, 0.34), (0.22, 0.05, 0.30)),
     "outage": ((0.20, 0.05, 0.12), (0.03, 0.03, 0.10)),
     "logo": ((0.10, 0.22, 0.40), (0.28, 0.06, 0.26)),
+    "pet": ((0.45, 0.20, 0.55), (0.08, 0.20, 0.45)),
 }
 
 # ---------------- audio ----------------
@@ -1049,6 +1051,83 @@ def logo_art(ctx, name, t):
     ctx.move_to(-20, -40); ctx.line_to(0, -100); ctx.line_to(20, -40); ctx.close_path(); fill_stroke(ctx, (1.0, 0.85, 0.2), lw=6)
     ctx.restore()
 
+def paw(ctx, x, y, s, col, alpha=1.0):
+    ctx.save(); ctx.translate(x, y)
+    ctx.new_path(); ctx.save(); ctx.scale(1.0, 0.85); ctx.arc(0, s * 0.35, s * 0.5, 0, 2 * math.pi); ctx.restore()
+    fill_stroke(ctx, col, lw=s * 0.08, alpha=alpha)
+    for dx, dy in ((-0.55, -0.25), (-0.2, -0.6), (0.2, -0.6), (0.55, -0.25)):
+        ctx.new_path(); ctx.arc(dx * s, dy * s, s * 0.2, 0, 2 * math.pi); fill_stroke(ctx, col, lw=s * 0.07, alpha=alpha)
+    ctx.restore()
+
+def pet_art(ctx, name, t):
+    """Pet-game story art, drawn between y=590 and y=1250."""
+    cx = W / 2
+    k = ease_out(t / 0.4)
+    if name == "house":
+        ctx.save(); ctx.translate(cx, 960); ctx.scale(k, k)
+        rrect(ctx, -260, -120, 520, 360, 14); fill_stroke(ctx, (0.98, 0.85, 0.6), lw=12)
+        ctx.new_path(); ctx.move_to(-320, -100); ctx.line_to(0, -360); ctx.line_to(320, -100); ctx.close_path()
+        fill_stroke(ctx, (0.85, 0.25, 0.3), lw=12)
+        rrect(ctx, -60, 80, 120, 160, 10); fill_stroke(ctx, (0.55, 0.32, 0.15), lw=10)
+        for wx in (-190, 110):
+            rrect(ctx, wx, -50, 80, 80, 8); fill_stroke(ctx, (0.6, 0.85, 1.0), lw=8)
+        ctx.restore()
+        for i in range(2):
+            a = ease_out((t - 0.6 - 0.3 * i) / 0.4)
+            if a > 0:
+                avatar(ctx, cx + (-370 if i == 0 else 370), 1110, 70 if i == 0 else 48, t + i,
+                       shirt=[(0.3, 0.6, 1.0), (1.0, 0.5, 0.7)][i], arm_wave=1.0 if i == 1 else 0.0)
+    elif name == "egg":
+        crack = ease_out((t - 0.8) / 0.5)
+        ctx.save(); ctx.translate(cx, 920); ctx.scale(k, k)
+        if crack < 1:
+            egg_shape(ctx, 0, 0, 260, (0.55, 0.85, 0.55), (1.0, 1.0, 1.0), rot=(0.18 * math.sin(t * 14)) * (1 - crack))
+        ctx.restore()
+        if crack > 0:
+            ctx.save(); ctx.translate(cx, 950 - 60 * crack); ctx.scale(crack, crack)
+            paw(ctx, 0, 0, 230, (1.0, 0.75, 0.3))
+            ctx.restore()
+            for i in range(10):
+                a = i * math.pi / 5 + t
+                r = 360 * crack
+                ctx.save(); ctx.translate(cx + r * math.cos(a), 920 + r * 0.8 * math.sin(a)); ctx.rotate(t * 2 + i)
+                ctx.set_source_rgba(1, 1, 0.6, 0.85)
+                for j in range(4):
+                    ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(9, 34); ctx.line_to(-9, 34)
+                ctx.fill(); ctx.restore()
+    elif name == "visits":
+        g = ease_out(t / 1.8)
+        val = int(10_000_000_000 * g)
+        rrect(ctx, 90, 760, W - 180, 260, 30); fill_stroke(ctx, (0.08, 0.1, 0.16), stroke=(1, 1, 1), lw=10)
+        fit_text(ctx, f"{val:,}", cx, 935, 110, max_w=840, rgb=(0.4, 1.0, 0.55), outline=10)
+        text_outline(ctx, "VISITS", cx, 1150, 90, rgb=(1, 1, 1), outline=10)
+        for i in range(6):
+            yy = 700 - ((t * 60 + i * 35) % 90)
+            paw(ctx, 160 + i * 152, yy, 26, (1.0, 0.75, 0.3), alpha=0.7)
+    elif name == "crown":
+        ctx.save(); ctx.translate(cx, 880 + 15 * math.sin(t * 3)); ctx.scale(k, k); ctx.rotate(0.05 * math.sin(t * 2))
+        ctx.new_path(); ctx.move_to(-280, 160); ctx.line_to(-300, -140); ctx.line_to(-150, 0); ctx.line_to(0, -220)
+        ctx.line_to(150, 0); ctx.line_to(300, -140); ctx.line_to(280, 160); ctx.close_path()
+        fill_stroke(ctx, (1.0, 0.8, 0.15), lw=12)
+        for gx, col in ((-150, (0.9, 0.2, 0.3)), (0, (0.3, 0.6, 1.0)), (150, (0.3, 0.85, 0.4))):
+            ctx.new_path(); ctx.arc(gx, 90, 34, 0, 2 * math.pi); fill_stroke(ctx, col, lw=7)
+        ctx.restore()
+        text_outline(ctx, "#1", cx, 1210, 140, rgb=(1, 1, 1), outline=14)
+    else:  # crowd + ocean egg
+        ctx.save(); ctx.translate(cx, 760); ctx.scale(k * 0.9, k * 0.9)
+        egg_shape(ctx, 0, 0, 170, (0.2, 0.55, 0.95), (0.6, 0.95, 1.0), rot=0.12 * math.sin(t * 4))
+        ctx.restore()
+        ctx.set_source_rgba(0.3, 0.7, 1.0, 0.5); ctx.new_path(); ctx.move_to(0, 1010)
+        for i in range(25): ctx.line_to(i * 46, 1000 + 18 * math.sin(t * 3 + i * 0.7))
+        ctx.line_to(W, 1250); ctx.line_to(0, 1250); ctx.close_path(); ctx.fill()
+        shirts = [(0.95, 0.3, 0.3), (0.3, 0.6, 1.0), (0.35, 0.85, 0.4), (0.7, 0.35, 0.95), (1.0, 0.6, 0.2)]
+        for row in range(2):
+            for i in range(6 - row):
+                a = ease_out((t - 0.1 * (i + row * 6)) / 0.3)
+                if a <= 0: continue
+                avatar(ctx, 140 + i * 160 + row * 80, 1030 + row * 120 + 6 * math.sin(t * 5 + i), 46, t + i,
+                       shirt=shirts[(i + row) % 5], arm_wave=1.0 if (i + row) % 2 == 0 else 0.0)
+
 def timeline_strip(ctx, year, t, stops=None):
     """Year timeline at y=1215 with the current stop highlighted."""
     TIMELINE = stops or TIMELINE_DEFAULT
@@ -1151,8 +1230,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo"):
-        if typ == "logo":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet"):
+        if typ == "pet":
+            pet_art(ctx, sc.get("icon"), t)
+        elif typ == "logo":
             logo_art(ctx, sc.get("icon"), t)
             try: yr = int(sc.get("big", ""))
             except ValueError: yr = None
