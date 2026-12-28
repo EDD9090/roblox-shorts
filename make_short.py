@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|logo|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|logo|pet|jail|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
@@ -13,6 +13,7 @@ creator scenes take "icon" (devex|cash|code|opensource|billion), "big" and "sub"
 cmd scenes take "icon" (dance|wave|inventory|console), "cmd" (text typed into a chat bar), "big" and "sub" headlines.
 outage scenes take "icon" (dark|clock|rumor|database|back), "big" and "sub" headlines, and optional "stamp".
 pet scenes take "icon" (house|egg|visits|crown|crowd), "big" and "sub" headlines.
+jail scenes take "icon" (bars|duo|chase|crowd|likes|visits), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -49,6 +50,7 @@ PALETTES = {
     "outage": ((0.20, 0.05, 0.12), (0.03, 0.03, 0.10)),
     "logo": ((0.10, 0.22, 0.40), (0.28, 0.06, 0.26)),
     "pet": ((0.45, 0.20, 0.55), (0.08, 0.20, 0.45)),
+    "jail": ((0.30, 0.22, 0.10), (0.05, 0.08, 0.22)),
 }
 
 # ---------------- audio ----------------
@@ -1128,6 +1130,82 @@ def pet_art(ctx, name, t):
                 avatar(ctx, 140 + i * 160 + row * 80, 1030 + row * 120 + 6 * math.sin(t * 5 + i), 46, t + i,
                        shirt=shirts[(i + row) % 5], arm_wave=1.0 if (i + row) % 2 == 0 else 0.0)
 
+def cell_bars(ctx, x0, x1, y0, y1, alpha=1.0, n=7):
+    rrect(ctx, x0, y0, x1 - x0, 34, 8); fill_stroke(ctx, (0.55, 0.58, 0.65), lw=8, alpha=alpha)
+    rrect(ctx, x0, y1 - 34, x1 - x0, 34, 8); fill_stroke(ctx, (0.55, 0.58, 0.65), lw=8, alpha=alpha)
+    for i in range(n):
+        bx = x0 + 20 + i * (x1 - x0 - 60) / (n - 1)
+        rrect(ctx, bx, y0 + 30, 22, y1 - y0 - 60, 8); fill_stroke(ctx, (0.7, 0.72, 0.8), lw=7, alpha=alpha)
+
+def police_car(ctx, x, y, s, t):
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    rrect(ctx, -170, -40, 340, 90, 24); fill_stroke(ctx, (0.1, 0.12, 0.2), lw=8)
+    rrect(ctx, -100, -100, 200, 70, 18); fill_stroke(ctx, (0.95, 0.95, 1.0), lw=8)
+    on = int(t * 6) % 2
+    rrect(ctx, -50, -128, 46, 28, 6); fill_stroke(ctx, (1.0, 0.15, 0.15) if on else (0.4, 0.05, 0.05), lw=5)
+    rrect(ctx, 4, -128, 46, 28, 6); fill_stroke(ctx, (0.2, 0.4, 1.0) if not on else (0.05, 0.1, 0.4), lw=5)
+    for wx in (-100, 100):
+        ctx.new_path(); ctx.arc(wx, 55, 38, 0, 2 * math.pi); fill_stroke(ctx, (0.15, 0.15, 0.15), lw=7)
+    ctx.restore()
+
+def jail_art(ctx, name, t):
+    """Prison-break game art, drawn between y=590 and y=1250."""
+    cx = W / 2
+    k = ease_out(t / 0.4)
+    if name == "bars":
+        avatar(ctx, cx, 960, 150, t, face="shock", shirt=(1.0, 0.55, 0.1), pants=(1.0, 0.45, 0.05))
+        open_k = ease_out((t - 1.2) / 0.6)
+        ctx.save(); ctx.translate(-420 * open_k, 0)
+        cell_bars(ctx, 150, 930, 640, 1250, alpha=k)
+        ctx.restore()
+    elif name == "duo":
+        for i, (dx, col) in enumerate(((-210, (0.3, 0.6, 1.0)), (210, (0.95, 0.35, 0.3)))):
+            a = ease_out((t - 0.25 * i) / 0.4)
+            if a > 0:
+                avatar(ctx, cx + dx, 960, 140 * a, t + i, shirt=col, arm_wave=1.0 if i == 1 else 0.0)
+        text_outline(ctx, "x2", cx, 1240, 110, rgb=(1, 1, 1), outline=12, alpha=k)
+    elif name == "chase":
+        police_car(ctx, cx - 180 + 40 * math.sin(t * 2), 1110, 1.0 * k, t)
+        run = (t * 120) % 60
+        avatar(ctx, cx + 300, 860, 95, t * 2, face="shock", shirt=(1.0, 0.55, 0.1), pants=(1.0, 0.45, 0.05))
+        ctx.set_source_rgba(1, 1, 1, 0.6); ctx.set_line_width(10)
+        for i in range(3):
+            yy = 800 + i * 60
+            ctx.move_to(cx + 120 - run, yy); ctx.line_to(cx + 190 - run, yy); ctx.stroke()
+        avatar(ctx, cx - 280, 820, 80, t, shirt=(0.15, 0.25, 0.6), pants=(0.1, 0.1, 0.2))
+    elif name == "crowd":
+        g = ease_out(t / 1.6)
+        rrect(ctx, 140, 640, W - 280, 200, 30); fill_stroke(ctx, (0.08, 0.1, 0.16), stroke=(1, 1, 1), lw=10)
+        fit_text(ctx, f"{int(70000 * g):,}", cx, 780, 120, max_w=720, rgb=(0.4, 1.0, 0.55), outline=10)
+        shirts = [(1.0, 0.55, 0.1), (0.15, 0.25, 0.6), (0.35, 0.85, 0.4), (0.7, 0.35, 0.95), (0.95, 0.3, 0.3)]
+        for row in range(2):
+            for i in range(6 - row):
+                a = ease_out((t - 0.1 * (i + row * 6)) / 0.3)
+                if a <= 0: continue
+                avatar(ctx, 140 + i * 160 + row * 80, 980 + row * 130 + 6 * math.sin(t * 5 + i), 46, t + i,
+                       shirt=shirts[(i + row) % 5], arm_wave=1.0 if (i + row) % 2 == 0 else 0.0)
+    elif name == "likes":
+        ctx.save(); ctx.translate(cx, 900 + 12 * math.sin(t * 3)); ctx.scale(k, k); ctx.rotate(-0.08 * math.sin(t * 2))
+        rrect(ctx, -230, -40, 120, 300, 20); fill_stroke(ctx, (0.2, 0.55, 1.0), lw=12)
+        rrect(ctx, -90, -40, 320, 300, 50); fill_stroke(ctx, (0.2, 0.55, 1.0), lw=12)
+        ctx.new_path(); ctx.move_to(-80, -20); ctx.line_to(10, -250); ctx.curve_to(90, -260, 110, -190, 80, -40)
+        ctx.close_path(); fill_stroke(ctx, (0.2, 0.55, 1.0), lw=12)
+        ctx.restore()
+        for i in range(8):
+            a = i * math.pi / 4 + t
+            r = 400 * k
+            ctx.save(); ctx.translate(cx + r * math.cos(a), 900 + r * 0.75 * math.sin(a)); ctx.rotate(t * 2 + i)
+            ctx.set_source_rgba(1, 1, 0.6, 0.85)
+            for j in range(4):
+                ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(9, 34); ctx.line_to(-9, 34)
+            ctx.fill(); ctx.restore()
+    else:  # visits
+        g = ease_out(t / 1.8)
+        rrect(ctx, 90, 760, W - 180, 260, 30); fill_stroke(ctx, (0.08, 0.1, 0.16), stroke=(1, 1, 1), lw=10)
+        fit_text(ctx, f"{int(7_000_000_000 * g):,}", cx, 935, 110, max_w=840, rgb=(0.4, 1.0, 0.55), outline=10)
+        text_outline(ctx, "PLAYS", cx, 1150, 90, rgb=(1, 1, 1), outline=10)
+        police_car(ctx, -200 + ((t * 300) % (W + 400)), 680, 0.45, t)
+
 def timeline_strip(ctx, year, t, stops=None):
     """Year timeline at y=1215 with the current stop highlighted."""
     TIMELINE = stops or TIMELINE_DEFAULT
@@ -1230,8 +1308,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet"):
-        if typ == "pet":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail"):
+        if typ == "jail":
+            jail_art(ctx, sc.get("icon"), t)
+        elif typ == "pet":
             pet_art(ctx, sc.get("icon"), t)
         elif typ == "logo":
             logo_art(ctx, sc.get("icon"), t)
