@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|logo|pet|jail|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|logo|pet|jail|town|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
@@ -14,6 +14,7 @@ cmd scenes take "icon" (dance|wave|inventory|console), "cmd" (text typed into a 
 outage scenes take "icon" (dark|clock|rumor|database|back), "big" and "sub" headlines, and optional "stamp".
 pet scenes take "icon" (house|egg|visits|crown|crowd), "big" and "sub" headlines.
 jail scenes take "icon" (bars|duo|chase|crowd|likes|visits), "big" and "sub" headlines.
+town scenes take "icon" (house|car|crowd|sold|visits), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -51,6 +52,7 @@ PALETTES = {
     "logo": ((0.10, 0.22, 0.40), (0.28, 0.06, 0.26)),
     "pet": ((0.45, 0.20, 0.55), (0.08, 0.20, 0.45)),
     "jail": ((0.30, 0.22, 0.10), (0.05, 0.08, 0.22)),
+    "town": ((0.12, 0.45, 0.70), (0.05, 0.25, 0.20)),
 }
 
 # ---------------- audio ----------------
@@ -1206,6 +1208,90 @@ def jail_art(ctx, name, t):
         text_outline(ctx, "PLAYS", cx, 1150, 90, rgb=(1, 1, 1), outline=10)
         police_car(ctx, -200 + ((t * 300) % (W + 400)), 680, 0.45, t)
 
+def town_house(ctx, x, y, s, wall, roof, alpha=1.0):
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    rrect(ctx, -130, -60, 260, 180, 10); fill_stroke(ctx, wall, lw=9, alpha=alpha)
+    ctx.new_path(); ctx.move_to(-160, -50); ctx.line_to(0, -180); ctx.line_to(160, -50); ctx.close_path()
+    fill_stroke(ctx, roof, lw=9, alpha=alpha)
+    rrect(ctx, -30, 40, 60, 80, 6); fill_stroke(ctx, (0.55, 0.32, 0.15), lw=7, alpha=alpha)
+    for wx in (-100, 50):
+        rrect(ctx, wx, -25, 50, 50, 6); fill_stroke(ctx, (0.6, 0.85, 1.0), lw=6, alpha=alpha)
+    ctx.restore()
+
+def town_car(ctx, x, y, s, body):
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    rrect(ctx, -180, -40, 360, 90, 30); fill_stroke(ctx, body, lw=8)
+    ctx.new_path(); ctx.move_to(-110, -38); ctx.line_to(-60, -105); ctx.line_to(70, -105); ctx.line_to(120, -38); ctx.close_path()
+    fill_stroke(ctx, (0.7, 0.9, 1.0), lw=8)
+    for wx in (-105, 105):
+        ctx.new_path(); ctx.arc(wx, 55, 40, 0, 2 * math.pi); fill_stroke(ctx, (0.15, 0.15, 0.15), lw=7)
+        ctx.new_path(); ctx.arc(wx, 55, 16, 0, 2 * math.pi); fill_stroke(ctx, (0.75, 0.75, 0.8), lw=4)
+    ctx.restore()
+
+def town_art(ctx, name, t):
+    """Roleplay-town story art, drawn between y=590 and y=1250."""
+    cx = W / 2
+    k = ease_out(t / 0.4)
+    if name == "house":
+        cols = [((0.98, 0.85, 0.6), (0.85, 0.25, 0.3)), ((0.75, 0.9, 0.75), (0.25, 0.45, 0.85)),
+                ((0.95, 0.75, 0.85), (0.45, 0.3, 0.2))]
+        for i, dx in enumerate((-330, 330)):
+            a = ease_out((t - 0.3 - 0.2 * i) / 0.4)
+            if a > 0: town_house(ctx, cx + dx, 1080, 0.75 * a, *cols[i + 1])
+        town_house(ctx, cx, 960, 1.6 * k, *cols[0])
+        ctx.set_source_rgb(0.2, 0.55, 0.25); ctx.rectangle(0, 1180, W, 70); ctx.fill()
+        a = ease_out((t - 0.8) / 0.4)
+        if a > 0:
+            avatar(ctx, cx - 120 + 240 * min(1, (t - 0.8) / 2.5), 1120, 55 * a, t * 2, shirt=(0.95, 0.4, 0.3))
+    elif name == "car":
+        ctx.set_source_rgb(0.25, 0.25, 0.3); ctx.rectangle(0, 1080, W, 170); ctx.fill()
+        ctx.set_source_rgb(1, 0.9, 0.3)
+        for i in range(7):
+            ctx.rectangle(((i * 200 - t * 400) % (W + 200)) - 100, 1160, 110, 16); ctx.fill()
+        town_car(ctx, cx, 1040 + 4 * math.sin(t * 20), 1.3 * k, (0.95, 0.2, 0.3))
+        bubbles = [("HI!", -300, 700), ("LET'S GO!", 230, 660)]
+        for i, (txt, dx, yy) in enumerate(bubbles):
+            a = ease_out((t - 0.5 - 0.5 * i) / 0.3)
+            if a <= 0: continue
+            ctx.save(); ctx.translate(cx + dx, yy); ctx.scale(a, a)
+            ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(64)
+            w = TE(ctx, txt).width + 70
+            rrect(ctx, -w / 2, -60, w, 110, 40); fill_stroke(ctx, (1, 1, 1), lw=7)
+            ctx.new_path(); ctx.move_to(-20, 48); ctx.line_to(0, 90); ctx.line_to(25, 48); ctx.close_path(); fill_stroke(ctx, (1, 1, 1), lw=7)
+            ctx.set_source_rgb(1, 1, 1); ctx.rectangle(-30, 38, 60, 14); ctx.fill()
+            ctx.set_source_rgb(0.1, 0.1, 0.15); ctx.move_to(-TE(ctx, txt).width / 2, 18); ctx.show_text(txt)
+            ctx.restore()
+    elif name == "crowd":
+        g = ease_out(t / 1.6)
+        rrect(ctx, 110, 640, W - 220, 200, 30); fill_stroke(ctx, (0.08, 0.1, 0.16), stroke=(1, 1, 1), lw=10)
+        fit_text(ctx, f"{int(1_000_000 * g):,}", cx, 780, 120, max_w=780, rgb=(0.4, 1.0, 0.55), outline=10)
+        shirts = [(0.95, 0.3, 0.3), (0.3, 0.6, 1.0), (0.35, 0.85, 0.4), (0.7, 0.35, 0.95), (1.0, 0.6, 0.2)]
+        for row in range(2):
+            for i in range(6 - row):
+                a = ease_out((t - 0.1 * (i + row * 6)) / 0.3)
+                if a <= 0: continue
+                avatar(ctx, 140 + i * 160 + row * 80, 980 + row * 130 + 6 * math.sin(t * 5 + i), 46, t + i,
+                       shirt=shirts[(i + row) % 5], arm_wave=1.0 if (i + row) % 2 == 0 else 0.0)
+    elif name == "sold":
+        town_house(ctx, cx - 120, 980, 1.3 * k, (0.98, 0.85, 0.6), (0.85, 0.25, 0.3))
+        ctx.set_source_rgb(0.2, 0.55, 0.25); ctx.rectangle(0, 1150, W, 100); ctx.fill()
+        a = ease_out((t - 0.7) / 0.35)
+        if a > 0:
+            ctx.save(); ctx.translate(cx + 300, 1180); ctx.rotate(0.08 * math.sin(t * 3) * a)
+            rrect(ctx, -14, -330 * a, 28, 330 * a, 6); fill_stroke(ctx, (0.55, 0.35, 0.2), lw=6)
+            ctx.translate(0, -330 * a); ctx.scale(a, a)
+            rrect(ctx, -150, -20, 300, 140, 16); fill_stroke(ctx, (0.9, 0.1, 0.15), stroke=(1, 1, 1), lw=8)
+            text_outline(ctx, "SOLD", 0, 80, 84, rgb=(1, 1, 1), outline=6)
+            ctx.restore()
+    else:  # visits
+        g = ease_out(t / 1.8)
+        rrect(ctx, 70, 760, W - 140, 260, 30); fill_stroke(ctx, (0.08, 0.1, 0.16), stroke=(1, 1, 1), lw=10)
+        fit_text(ctx, f"{int(90_000_000_000 * g):,}", cx, 935, 110, max_w=880, rgb=(0.4, 1.0, 0.55), outline=10)
+        text_outline(ctx, "VISITS", cx, 1150, 90, rgb=(1, 1, 1), outline=10)
+        for i in range(6):
+            town_house(ctx, ((i * 220 + t * 120) % (W + 220)) - 110, 680, 0.3,
+                       (0.98, 0.85, 0.6), [(0.85, 0.25, 0.3), (0.25, 0.45, 0.85), (0.3, 0.7, 0.35)][i % 3])
+
 def timeline_strip(ctx, year, t, stops=None):
     """Year timeline at y=1215 with the current stop highlighted."""
     TIMELINE = stops or TIMELINE_DEFAULT
@@ -1308,8 +1394,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail"):
-        if typ == "jail":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail", "town"):
+        if typ == "town":
+            town_art(ctx, sc.get("icon"), t)
+        elif typ == "jail":
             jail_art(ctx, sc.get("icon"), t)
         elif typ == "pet":
             pet_art(ctx, sc.get("icon"), t)
