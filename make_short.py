@@ -53,6 +53,7 @@ PALETTES = {
     "pet": ((0.45, 0.20, 0.55), (0.08, 0.20, 0.45)),
     "jail": ((0.30, 0.22, 0.10), (0.05, 0.08, 0.22)),
     "town": ((0.12, 0.45, 0.70), (0.05, 0.25, 0.20)),
+    "horror": ((0.10, 0.06, 0.14), (0.02, 0.02, 0.05)),
 }
 
 # ---------------- audio ----------------
@@ -1292,6 +1293,91 @@ def town_art(ctx, name, t):
             town_house(ctx, ((i * 220 + t * 120) % (W + 220)) - 110, 680, 0.3,
                        (0.98, 0.85, 0.6), [(0.85, 0.25, 0.3), (0.25, 0.45, 0.85), (0.3, 0.7, 0.35)][i % 3])
 
+def horror_door(ctx, x, y, s, num, open_k=0.0, alpha=1.0):
+    """Hotel door, bottom-centre at (x, y)."""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    rrect(ctx, -170, -460, 340, 460, 14); fill_stroke(ctx, (0.25, 0.15, 0.08), lw=10, alpha=alpha)
+    rrect(ctx, -140, -430, 280, 430, 8); fill_stroke(ctx, (0.02, 0.02, 0.03), lw=6, alpha=alpha)
+    if open_k > 0:
+        ctx.new_path(); ctx.arc(-40, -250, 18, 0, 2 * math.pi); ctx.arc(40, -250, 18, 0, 2 * math.pi)
+        ctx.set_source_rgba(1, 1, 1, alpha * min(1, open_k * 2)); ctx.fill()
+    w = 280 * (1 - 0.8 * open_k)
+    rrect(ctx, -140, -430, w, 430, 8); fill_stroke(ctx, (0.55, 0.33, 0.17), lw=8, alpha=alpha)
+    rrect(ctx, -140 + w * 0.5 - 60, -370, 120, 60, 10); fill_stroke(ctx, (0.85, 0.7, 0.3), lw=5, alpha=alpha)
+    text_outline(ctx, num, -140 + w * 0.5, -322, 46, rgb=(0.15, 0.1, 0.05), outline=0, alpha=alpha)
+    ctx.new_path(); ctx.arc(-140 + w - 30, -210, 14, 0, 2 * math.pi); fill_stroke(ctx, (0.9, 0.8, 0.3), lw=4, alpha=alpha)
+    ctx.restore()
+
+def horror_art(ctx, name, t):
+    """Hotel horror story art, drawn between y=590 and y=1250."""
+    cx = W / 2
+    k = ease_out(t / 0.4)
+    flick = 0.75 + 0.25 * (math.sin(t * 23) > -0.85)
+    if name == "door":
+        g = cairo.RadialGradient(cx, 760, 40, cx, 760, 520)
+        g.add_color_stop_rgba(0, 1.0, 0.85, 0.5, 0.35 * flick); g.add_color_stop_rgba(1, 1.0, 0.85, 0.5, 0)
+        ctx.set_source(g); ctx.paint()
+        horror_door(ctx, cx, 1230, 1.25 * k, "001", open_k=ease_out((t - 1.0) / 1.2))
+        avatar(ctx, cx - 340, 1110, 70, t, face="shock", shirt=(0.3, 0.6, 1.0))
+    elif name in ("visits", "billion"):
+        target = 86_000_000 if name == "visits" else 3_000_000_000
+        g = ease_out(t / 1.8)
+        rrect(ctx, 80, 640, W - 160, 230, 30); fill_stroke(ctx, (0.08, 0.06, 0.1), stroke=(1, 1, 1), lw=10)
+        fit_text(ctx, f"{int(target * g):,}", cx, 800, 120, max_w=840, rgb=(0.4, 1.0, 0.55), outline=10)
+        n = 5
+        for i in range(n):
+            a = ease_out((t - 0.2 - 0.15 * i) / 0.4)
+            if a > 0:
+                horror_door(ctx, 150 + i * (W - 300) / (n - 1), 1240, 0.5 * a, f"{(i + 1) * 10:03d}",
+                            open_k=0.6 if (int(t * 3) + i) % 3 == 0 else 0.0)
+    elif name == "hotel":
+        bx, by, bw, bh = cx - 340, 700, 680, 540
+        ctx.save(); ctx.translate(0, (1 - k) * 300)
+        rrect(ctx, bx, by, bw, bh, 12); fill_stroke(ctx, (0.35, 0.18, 0.15), lw=10)
+        for r in range(3):
+            for c in range(4):
+                lit = (r * 4 + c + int(t * 2)) % 5 != 0
+                rrect(ctx, bx + 50 + c * 155, by + 50 + r * 120, 110, 80, 8)
+                fill_stroke(ctx, (1.0, 0.85, 0.4) if lit else (0.1, 0.08, 0.1), lw=6)
+        rrect(ctx, cx - 70, by + bh - 150, 140, 150, 8); fill_stroke(ctx, (0.55, 0.33, 0.17), lw=7)
+        rrect(ctx, cx - 230, by - 110, 460, 110, 20); fill_stroke(ctx, (0.6, 0.1, 0.15), stroke=(1, 1, 1), lw=8)
+        text_outline(ctx, "HOTEL", cx, by - 25, 84, rgb=(1.0, 0.9, 0.5), outline=6, alpha=flick)
+        ctx.restore()
+        for i in range(8):
+            a = i * math.pi / 4 + t
+            r = 430 * k
+            ctx.save(); ctx.translate(cx + r * math.cos(a), 950 + r * 0.6 * math.sin(a)); ctx.rotate(t * 2 + i)
+            ctx.set_source_rgba(1, 1, 0.6, 0.8)
+            for j in range(4):
+                ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
+            ctx.fill(); ctx.restore()
+    else:  # mines
+        ctx.set_source_rgb(0.22, 0.16, 0.12); ctx.rectangle(0, 1130, W, 120); ctx.fill()
+        ctx.set_source_rgb(0.6, 0.6, 0.65); ctx.set_line_width(10)
+        for yy in (1150, 1210):
+            ctx.move_to(0, yy); ctx.line_to(W, yy); ctx.stroke()
+        for i in range(10):
+            xx = ((i * 130 - t * 200) % (W + 130)) - 65
+            ctx.set_source_rgb(0.4, 0.26, 0.15); ctx.rectangle(xx, 1140, 30, 80); ctx.fill()
+        for px in (150, W - 150):
+            ctx.set_source_rgb(0.45, 0.3, 0.15); ctx.rectangle(px - 25, 640, 50, 500); ctx.fill()
+        ctx.rectangle(110, 620, W - 220, 50); ctx.fill()
+        for i, px in enumerate((330, W - 330)):
+            sw = 20 * math.sin(t * 2 + i)
+            ctx.set_source_rgb(0.2, 0.2, 0.2); ctx.set_line_width(5); ctx.move_to(px, 670); ctx.line_to(px + sw, 760); ctx.stroke()
+            g = cairo.RadialGradient(px + sw, 780, 5, px + sw, 780, 160)
+            g.add_color_stop_rgba(0, 1.0, 0.8, 0.3, 0.6 * flick); g.add_color_stop_rgba(1, 1.0, 0.8, 0.3, 0)
+            ctx.set_source(g); ctx.paint()
+            ctx.new_path(); ctx.arc(px + sw, 780, 24, 0, 2 * math.pi); fill_stroke(ctx, (1.0, 0.85, 0.4), lw=5)
+        cart_x = -300 + ease_out(t / 1.6) * (cx + 300)
+        ctx.save(); ctx.translate(cart_x, 1080)
+        ctx.new_path(); ctx.move_to(-170, -110); ctx.line_to(170, -110); ctx.line_to(130, 30); ctx.line_to(-130, 30); ctx.close_path()
+        fill_stroke(ctx, (0.45, 0.45, 0.5), lw=9)
+        for wx in (-90, 90):
+            ctx.new_path(); ctx.arc(wx, 50, 32, 0, 2 * math.pi); fill_stroke(ctx, (0.15, 0.15, 0.15), lw=7)
+        ctx.restore()
+        avatar(ctx, cart_x, 930, 70, t, face="shock", shirt=(0.3, 0.6, 1.0))
+
 def timeline_strip(ctx, year, t, stops=None):
     """Year timeline at y=1215 with the current stop highlighted."""
     TIMELINE = stops or TIMELINE_DEFAULT
@@ -1394,8 +1480,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail", "town"):
-        if typ == "town":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail", "town", "horror"):
+        if typ == "horror":
+            horror_art(ctx, sc.get("icon"), t)
+        elif typ == "town":
             town_art(ctx, sc.get("icon"), t)
         elif typ == "jail":
             jail_art(ctx, sc.get("icon"), t)
