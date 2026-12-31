@@ -15,6 +15,8 @@ outage scenes take "icon" (dark|clock|rumor|database|back), "big" and "sub" head
 pet scenes take "icon" (house|egg|visits|crown|crowd), "big" and "sub" headlines.
 jail scenes take "icon" (bars|duo|chase|crowd|likes|visits), "big" and "sub" headlines.
 town scenes take "icon" (house|car|crowd|sold|visits), "big" and "sub" headlines.
+horror scenes take "icon" (door|visits|hotel|billion|mines), "big" and "sub" headlines.
+tower scenes take "icon" (launch|fall|random|award|visits), "big" and "sub" headlines.
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -54,6 +56,7 @@ PALETTES = {
     "jail": ((0.30, 0.22, 0.10), (0.05, 0.08, 0.22)),
     "town": ((0.12, 0.45, 0.70), (0.05, 0.25, 0.20)),
     "horror": ((0.10, 0.06, 0.14), (0.02, 0.02, 0.05)),
+    "tower": ((0.45, 0.08, 0.10), (0.10, 0.03, 0.18)),
 }
 
 # ---------------- audio ----------------
@@ -1378,6 +1381,90 @@ def horror_art(ctx, name, t):
         ctx.restore()
         avatar(ctx, cart_x, 930, 70, t, face="shock", shirt=(0.3, 0.6, 1.0))
 
+TOWER_COLS = [(0.95, 0.3, 0.3), (0.3, 0.7, 1.0), (0.4, 0.9, 0.45), (1.0, 0.8, 0.2), (0.75, 0.4, 1.0), (1.0, 0.55, 0.2)]
+
+def tower_stack(ctx, x, ybot, w, sec_h, n, seed=0, alpha=1.0, grow=1.0):
+    """Obby tower of n coloured sections, bottom-centre at (x, ybot)."""
+    rng = random.Random(seed)
+    for i in range(n):
+        a = max(0.0, min(1.0, grow * n - i))
+        if a <= 0: break
+        y = ybot - (i + 1) * sec_h
+        col = TOWER_COLS[rng.randrange(len(TOWER_COLS))]
+        rrect(ctx, x - w / 2, y, w, sec_h - 6, 10); fill_stroke(ctx, col, lw=7, alpha=alpha * a)
+        for j in range(3):
+            px = x - w / 2 + 25 + rng.random() * (w - 110)
+            rrect(ctx, px, y + sec_h * 0.45, 60, 18, 5); fill_stroke(ctx, (1, 1, 1), lw=4, alpha=alpha * a * 0.9)
+        if rng.random() < 0.5:
+            ctx.set_source_rgba(1, 0.15, 0.1, alpha * a); ctx.rectangle(x - w / 2 + 10, y + sec_h * 0.75, w - 20, 10); ctx.fill()
+
+def tower_art(ctx, name, t):
+    """Tower obby story art, drawn between y=590 and y=1250."""
+    cx = W / 2
+    k = ease_out(t / 0.5)
+    if name == "launch":
+        tower_stack(ctx, cx, 1250, 380, 95, 6, seed=3, grow=ease_out(t / 1.4))
+        avatar(ctx, cx - 330, 1180, 70, t, face="smile", shirt=(0.3, 0.6, 1.0))
+        rrect(ctx, cx + 210, 1150, 200, 100, 16); fill_stroke(ctx, (0.1, 0.1, 0.1), stroke=(1, 1, 1), lw=6)
+        text_outline(ctx, "2018", cx + 310, 1222, 62, rgb=(1.0, 0.85, 0.2), outline=0)
+    elif name == "fall":
+        tower_stack(ctx, cx, 1250, 380, 95, 6, seed=8)
+        cyc = (t % 2.4) / 2.4
+        if cyc < 0.45:
+            ay = 690 + 40 * math.sin(cyc * 20); face = "smile"
+        else:
+            ay = 690 + (cyc - 0.45) / 0.55 * 480; face = "shock"
+        ax = cx + 290
+        avatar(ctx, ax, ay, 65, t, face=face, shirt=(0.9, 0.3, 0.3))
+        # crossed-out checkpoint flag
+        fx, fy = cx - 400, 900
+        ctx.set_source_rgb(0.85, 0.85, 0.9); ctx.set_line_width(10); ctx.move_to(fx, fy + 200); ctx.line_to(fx, fy); ctx.stroke()
+        ctx.new_path(); ctx.move_to(fx, fy); ctx.line_to(fx + 120, fy + 40); ctx.line_to(fx, fy + 80); ctx.close_path()
+        fill_stroke(ctx, (0.3, 0.9, 0.4), lw=6)
+        a = ease_out((t - 0.6) / 0.3)
+        if a > 0:
+            ctx.set_source_rgba(1, 0.1, 0.1, a); ctx.set_line_width(22); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.move_to(fx - 70, fy - 30); ctx.line_to(fx + 150, fy + 230); ctx.stroke()
+            ctx.move_to(fx + 150, fy - 30); ctx.line_to(fx - 70, fy + 230); ctx.stroke()
+    elif name == "random":
+        for i, (ox, seed) in enumerate(((-300, 11), (0, 22), (300, 33))):
+            sd = seed + int(t * 1.5)
+            tower_stack(ctx, cx + ox, 1250, 220, 72, 7, seed=sd, grow=ease_out((t - 0.2 * i) / 0.8))
+        q = 1 + 0.1 * math.sin(t * 6)
+        text_outline(ctx, "?", cx - 300, 690, 120 * q, rgb=(1, 1, 1), outline=10)
+        text_outline(ctx, "?", cx + 300, 690, 120 * q, rgb=(1, 1, 1), outline=10)
+    elif name == "award":
+        g = cairo.RadialGradient(cx, 900, 40, cx, 900, 480)
+        g.add_color_stop_rgba(0, 1.0, 0.85, 0.3, 0.45); g.add_color_stop_rgba(1, 1.0, 0.85, 0.3, 0)
+        ctx.set_source(g); ctx.paint()
+        ctx.save(); ctx.translate(cx, 1240); ctx.scale(k, k)
+        rrect(ctx, -170, -90, 340, 90, 12); fill_stroke(ctx, (0.35, 0.22, 0.12), lw=8)
+        rrect(ctx, -40, -230, 80, 150, 8); fill_stroke(ctx, (1.0, 0.8, 0.2), lw=8)
+        ctx.new_path(); ctx.move_to(-190, -560); ctx.line_to(190, -560); ctx.curve_to(190, -300, 80, -230, 0, -230)
+        ctx.curve_to(-80, -230, -190, -300, -190, -560); ctx.close_path(); fill_stroke(ctx, (1.0, 0.8, 0.2), lw=10)
+        for sx in (-1, 1):
+            ctx.new_path(); ctx.arc(sx * 200, -470, 70, -math.pi / 2, math.pi / 2) if sx > 0 else ctx.arc_negative(-200, -470, 70, -math.pi / 2, math.pi / 2)
+            ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(28); ctx.stroke_preserve()
+            ctx.set_source_rgb(1.0, 0.8, 0.2); ctx.set_line_width(14); ctx.stroke()
+        tower_stack(ctx, 0, -300, 90, 50, 4, seed=5)
+        ctx.restore()
+        for i in range(8):
+            a = i * math.pi / 4 + t
+            r = 440 * k
+            ctx.save(); ctx.translate(cx + r * math.cos(a), 900 + r * 0.6 * math.sin(a)); ctx.rotate(t * 2 + i)
+            ctx.set_source_rgba(1, 1, 0.6, 0.8)
+            for j in range(4):
+                ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
+            ctx.fill(); ctx.restore()
+    else:  # visits
+        g = ease_out(t / 1.8)
+        rrect(ctx, 80, 640, W - 160, 230, 30); fill_stroke(ctx, (0.08, 0.06, 0.1), stroke=(1, 1, 1), lw=10)
+        fit_text(ctx, f"{int(29_700_000_000 * g):,}", cx, 800, 110, max_w=840, rgb=(0.4, 1.0, 0.55), outline=10)
+        for i in range(5):
+            a = ease_out((t - 0.2 - 0.15 * i) / 0.4)
+            if a > 0:
+                tower_stack(ctx, 150 + i * (W - 300) / 4, 1250, 150, 60, 5, seed=40 + i, alpha=a)
+
 def timeline_strip(ctx, year, t, stops=None):
     """Year timeline at y=1215 with the current stop highlighted."""
     TIMELINE = stops or TIMELINE_DEFAULT
@@ -1480,8 +1567,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail", "town", "horror"):
-        if typ == "horror":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail", "town", "horror", "tower"):
+        if typ == "tower":
+            tower_art(ctx, sc.get("icon"), t)
+        elif typ == "horror":
             horror_art(ctx, sc.get("icon"), t)
         elif typ == "town":
             town_art(ctx, sc.get("icon"), t)

@@ -1,0 +1,12 @@
+{
+  "title": "Tower of Hell Has NO Checkpoints 😈 Here's Its Story #roblox #shorts",
+  "scenes": [
+    {"type": "hook", "text": "Tower of Hell is one of the hardest games on Roblox. And it has no checkpoints at all. Here's its story."},
+    {"type": "tower", "icon": "launch", "badge": "STEP #1", "big": "JUNE 18, 2018", "sub": "MADE BY YXCEPTIONAL STUDIOS", "text": "Tower of Hell came out on June eighteenth, twenty eighteen, made by a Roblox group called YXceptional Studios."},
+    {"type": "tower", "icon": "fall", "badge": "STEP #2", "big": "0 CHECKPOINTS", "sub": "ONE FALL = START OVER", "text": "The goal is simple. Climb the tower to the very top. But there are no checkpoints. Fall once, and you start over."},
+    {"type": "tower", "icon": "random", "badge": "STEP #3", "big": "RANDOM TOWERS", "sub": "A NEW TOWER EVERY ROUND", "text": "And the tower is randomly built from different sections every round, so no two climbs are the same."},
+    {"type": "tower", "icon": "award", "badge": "STEP #4", "big": "BEST OBBY", "sub": "ROBLOX INNOVATION AWARDS 2024", "text": "In twenty twenty four, it won Best Obby at the Roblox Innovation Awards."},
+    {"type": "tower", "icon": "visits", "badge": "STEP #5", "big": "NEARLY 30 BILLION", "sub": "VISITS AND COUNTING", "text": "Today, Tower of Hell has been visited almost thirty billion times."},
+    {"type": "outro", "text": "Follow for a new Roblox fact every single day."}
+  ]
+}
