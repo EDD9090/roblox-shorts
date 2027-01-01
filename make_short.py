@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faceless Roblox Shorts generator.
 Usage: python3 make_short.py script.json out.mp4
-script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|logo|pet|jail|town|generic", "badge": "FACT #1"}]}
+script.json: {"title": "...", "scenes": [{"text": "...", "type": "hook|retro|build|currency|oof|hardhat|outro|record|rule|removed|myth|truth|platform|event|evo|creator|cmd|outage|logo|pet|jail|town|horror|tower|disaster|generic", "badge": "FACT #1"}]}
 record scenes also take "icon" (pizza|city|plant|trophy), "big" and "sub" headlines.
 rule scenes take "icon" (speed|heal|gravity|void), "big" and "sub" headlines.
 removed scenes take "icon" (guest|forum|club|server), "big" and "sub" headlines, and "stamp" (default REMOVED).
@@ -17,6 +17,7 @@ jail scenes take "icon" (bars|duo|chase|crowd|likes|visits), "big" and "sub" hea
 town scenes take "icon" (house|car|crowd|sold|visits), "big" and "sub" headlines.
 horror scenes take "icon" (door|visits|hotel|billion|mines), "big" and "sub" headlines.
 tower scenes take "icon" (launch|fall|random|award|visits), "big" and "sub" headlines.
+disaster scenes take "icon" (launch|island|storm|visits), "big" and "sub" headlines; visits also takes "count".
 """
 import json, math, random, subprocess, sys, os
 import numpy as np
@@ -57,6 +58,7 @@ PALETTES = {
     "town": ((0.12, 0.45, 0.70), (0.05, 0.25, 0.20)),
     "horror": ((0.10, 0.06, 0.14), (0.02, 0.02, 0.05)),
     "tower": ((0.45, 0.08, 0.10), (0.10, 0.03, 0.18)),
+    "disaster": ((0.15, 0.35, 0.60), (0.08, 0.12, 0.25)),
 }
 
 # ---------------- audio ----------------
@@ -1465,6 +1467,112 @@ def tower_art(ctx, name, t):
             if a > 0:
                 tower_stack(ctx, 150 + i * (W - 300) / 4, 1250, 150, 60, 5, seed=40 + i, alpha=a)
 
+def float_island(ctx, x, y, s, alpha=1.0):
+    """Floating green island, top surface centred at (x, y); s = scale."""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    ctx.new_path(); ctx.move_to(-380, 0); ctx.line_to(380, 0); ctx.line_to(240, 80); ctx.line_to(90, 140)
+    ctx.line_to(-60, 125); ctx.line_to(-250, 75); ctx.close_path(); fill_stroke(ctx, (0.55, 0.36, 0.2), lw=9, alpha=alpha)
+    rrect(ctx, -400, -40, 800, 60, 16); fill_stroke(ctx, (0.35, 0.78, 0.35), lw=9, alpha=alpha)
+    ctx.restore()
+
+def disaster_building(ctx, x, y, kind, alpha=1.0):
+    """Simple map building standing on y."""
+    if kind == 0:   # office tower
+        rrect(ctx, x - 110, y - 330, 220, 330, 8); fill_stroke(ctx, (0.6, 0.8, 0.95), lw=8, alpha=alpha)
+        for r in range(4):
+            for c in range(2):
+                rrect(ctx, x - 80 + c * 90, y - 300 + r * 75, 70, 50, 5); fill_stroke(ctx, (0.25, 0.45, 0.7), lw=4, alpha=alpha)
+    elif kind == 1:  # house
+        town_house(ctx, x, y - 120, 1.0, (0.98, 0.85, 0.6), (0.85, 0.25, 0.3), alpha=alpha)
+    else:            # barn / ranch
+        rrect(ctx, x - 150, y - 200, 300, 200, 8); fill_stroke(ctx, (0.8, 0.2, 0.15), lw=8, alpha=alpha)
+        ctx.new_path(); ctx.move_to(x - 170, y - 190); ctx.line_to(x, y - 310); ctx.line_to(x + 170, y - 190); ctx.close_path()
+        fill_stroke(ctx, (0.6, 0.12, 0.1), lw=8, alpha=alpha)
+        rrect(ctx, x - 50, y - 120, 100, 120, 6); fill_stroke(ctx, (0.95, 0.95, 0.9), lw=6, alpha=alpha)
+
+def disaster_art(ctx, sc, t):
+    """Disaster-survival story art, drawn between y=590 and y=1250."""
+    name = sc.get("icon")
+    cx = W / 2
+    k = ease_out(t / 0.5)
+    bob = 10 * math.sin(t * 1.5)
+    if name == "launch":
+        float_island(ctx, cx, 1060 + bob, 1.0 * k)
+        # spawn tower
+        ctx.save(); ctx.translate(cx - 160, 1030 + bob); ctx.scale(k, k)
+        for sx in (-50, 50):
+            rrect(ctx, sx - 14, -280, 28, 280, 6); fill_stroke(ctx, (0.6, 0.6, 0.65), lw=6)
+        rrect(ctx, -110, -320, 220, 50, 10); fill_stroke(ctx, (0.75, 0.75, 0.8), lw=7)
+        ctx.restore()
+        a = ease_out((t - 0.5) / 0.4)
+        if a > 0:
+            avatar(ctx, cx - 160, 1030 + bob - 320 - 62, 38 * a, t, shirt=(0.3, 0.6, 1.0), arm_wave=1.0)
+        ctx.save(); ctx.translate(cx + 220, 860); ctx.scale(k, k); ctx.rotate(0.06 * math.sin(t * 2))
+        rrect(ctx, -140, -140, 280, 280, 26); fill_stroke(ctx, (0.97, 0.97, 0.97), lw=9)
+        ctx.save(); rrect(ctx, -140, -140, 280, 280, 26); ctx.clip()
+        ctx.rectangle(-140, -140, 280, 80); ctx.set_source_rgb(0.9, 0.15, 0.2); ctx.fill(); ctx.restore()
+        rrect(ctx, -140, -140, 280, 280, 26); ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(9); ctx.stroke()
+        text_outline(ctx, "DEC", 0, -82, 52, rgb=(1, 1, 1), outline=6)
+        text_outline(ctx, "2011", 0, 80, 100, rgb=(0.15, 0.15, 0.2), outline=1)
+        ctx.restore()
+    elif name == "island":
+        float_island(ctx, cx, 1090 + bob, 1.05 * k)
+        kind = int(t * 1.6) % 3 if t < 1.6 else 2
+        disaster_building(ctx, cx + 120, 1050 + bob, kind, alpha=k)
+        # teleport sparkle + avatar
+        a = ease_out((t - 0.4) / 0.4)
+        if a > 0:
+            avatar(ctx, cx - 250, 1050 + bob - 110, 55 * a, t, shirt=(0.95, 0.4, 0.3))
+            for i in range(6):
+                q = (t * 1.2 + i / 6) % 1
+                ctx.set_source_rgba(0.6, 0.95, 1.0, (1 - q) * a)
+                ctx.new_path(); ctx.arc(cx - 250 + 90 * math.cos(i + t), 1050 + bob - 110 - 160 * q, 10, 0, 2 * math.pi); ctx.fill()
+        # countdown bubble
+        n = max(0, 20 - int(max(0.0, t - 0.6) * 4))
+        ctx.save(); ctx.translate(cx - 260, 720); ctx.scale(k, k)
+        ctx.new_path(); ctx.arc(0, 0, 105, 0, 2 * math.pi); fill_stroke(ctx, (0.1, 0.1, 0.15), stroke=(1, 1, 1), lw=8)
+        ctx.new_path(); ctx.arc(0, 0, 90, -math.pi / 2, -math.pi / 2 + 2 * math.pi * n / 20)
+        ctx.set_source_rgb(1.0, 0.8, 0.2); ctx.set_line_width(14); ctx.stroke()
+        text_outline(ctx, str(n), 0, 30, 90, rgb=(1, 1, 1), outline=6)
+        ctx.restore()
+    elif name == "storm":
+        gr = cairo.RadialGradient(cx, 900, 60, cx, 900, 620)
+        gr.add_color_stop_rgba(0, 0.15, 0.15, 0.22, 0.6 * k); gr.add_color_stop_rgba(1, 0.15, 0.15, 0.22, 0)
+        ctx.set_source(gr); ctx.paint()
+        float_island(ctx, cx, 1110 + bob, 1.05)
+        # rain
+        ctx.set_source_rgba(0.6, 1.0, 0.5, 0.7); ctx.set_line_width(5)
+        for i in range(26):
+            rx = (i * 97 + t * 120) % W; ry = 620 + ((i * 53 + t * 700) % 480)
+            ctx.move_to(rx, ry); ctx.line_to(rx - 12, ry + 40); ctx.stroke()
+        # tornado
+        tx = cx + 180 * math.sin(t * 0.9)
+        for i in range(9):
+            yy = 700 + i * 50; rw = 200 - i * 19
+            sx = tx + 25 * math.sin(t * 5 + i * 0.8)
+            ctx.save(); ctx.translate(sx, yy); ctx.scale(1, 0.28)
+            ctx.new_path(); ctx.arc(0, 0, rw, 0, 2 * math.pi); ctx.restore()
+            ctx.set_source_rgba(0.78, 0.78, 0.85, 0.85); ctx.fill_preserve(); ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(5); ctx.stroke()
+        # meteors
+        for i in range(3):
+            q = (t * 0.7 + i / 3) % 1
+            mx = 120 + i * 380 - 250 * q; my = 600 + 480 * q
+            ctx.set_source_rgba(1.0, 0.5, 0.1, 0.6); ctx.set_line_width(22); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.move_to(mx + 90, my - 90); ctx.line_to(mx, my); ctx.stroke()
+            ctx.new_path(); ctx.arc(mx, my, 30, 0, 2 * math.pi); fill_stroke(ctx, (0.55, 0.35, 0.25), lw=6)
+        avatar(ctx, cx - 300, 1110 + bob - 110, 55, t, face="shock", shirt=(0.3, 0.6, 1.0))
+    else:  # visits counter
+        target = int(sc.get("count", 1_000_000_000))
+        g = ease_out(t / 1.8)
+        rrect(ctx, 80, 640, W - 160, 230, 30); fill_stroke(ctx, (0.08, 0.1, 0.16), stroke=(1, 1, 1), lw=10)
+        fit_text(ctx, f"{int(target * g):,}", cx, 800, 110, max_w=840, rgb=(0.4, 1.0, 0.55), outline=10)
+        float_island(ctx, cx, 1110 + bob, 0.8)
+        for i, dx in enumerate((-180, 0, 180)):
+            a = ease_out((t - 0.3 - 0.2 * i) / 0.4)
+            if a > 0:
+                avatar(ctx, cx + dx, 1080 + bob - 100, 45 * a, t + i,
+                       shirt=[(0.95, 0.3, 0.3), (0.3, 0.6, 1.0), (0.35, 0.85, 0.4)][i], arm_wave=1.0 if i != 1 else 0.0)
+
 def timeline_strip(ctx, year, t, stops=None):
     """Year timeline at y=1215 with the current stop highlighted."""
     TIMELINE = stops or TIMELINE_DEFAULT
@@ -1567,8 +1675,10 @@ def draw_scene(ctx, sc, t, dur):
                 ctx.rotate(math.pi / 2); ctx.move_to(0, 0); ctx.line_to(8, 30); ctx.line_to(-8, 30)
             ctx.fill(); ctx.restore()
         text_outline(ctx, "BUILDERMAN", cx, 520, 120, rgb=(1.0, 0.9, 0.2), outline=14)
-    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail", "town", "horror", "tower"):
-        if typ == "tower":
+    elif typ in ("record", "rule", "removed", "myth", "truth", "platform", "event", "evo", "creator", "cmd", "outage", "logo", "pet", "jail", "town", "horror", "tower", "disaster"):
+        if typ == "disaster":
+            disaster_art(ctx, sc, t)
+        elif typ == "tower":
             tower_art(ctx, sc.get("icon"), t)
         elif typ == "horror":
             horror_art(ctx, sc.get("icon"), t)
